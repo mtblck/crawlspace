@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- "The checker": a real run, copied from its output. Harbor's client-rendered build (mb-portfolio
+     public/skills/crawlspace/harbor/files/harbor-site.mjs before 4301), checker 2.1.0:
+       node scripts/seo-check.mjs --url http://localhost:4301 --crawl 300
+     The first finding of each of the 18 kinds is shown, with the host trimmed from the URLs.
+     Render: render.mjs checker.html --out checker.gif --seconds 9 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="800x450">
+<title>Crawlspace: the checker</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+body { background: var(--tracing); color: var(--blueprint) }
+.cap { color: var(--blueprint) }
+.cap b { color: var(--survey) }
+.sub { color: #4a5a72 }
+.term { position: absolute; left: 30px; right: 30px; top: 96px; bottom: 26px; background: var(--bg); color: var(--ink);
+  border-radius: 14px; padding: 14px 18px; font: 400 10.6px/1.62 Mono; overflow: hidden;
+  box-shadow: 0 18px 40px -20px rgba(11, 20, 36, .6) }
+.dots { display: flex; gap: 6px; margin-bottom: 8px }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--edge) }
+.view { position: absolute; left: 18px; right: 18px; top: 36px; bottom: 12px; overflow: hidden }
+.cmd { white-space: nowrap; overflow: hidden; width: 0; color: var(--cyan) }
+.cmd::before { content: "$ "; color: var(--faint) }
+.ln { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; color: var(--muted) }
+.ln .p2 { color: var(--amber); font-weight: 700 }
+.ln .p3 { color: var(--faint); font-weight: 700 }
+.ln .id { color: var(--ink) }
+.hd { color: var(--ink) }
+.hd b { color: var(--amber) }
+@keyframes type { to { width: 470px } }
+@keyframes scrollup { to { transform: translateY(-142px) } }
+@keyframes type2 { to { width: 80px } }
+.all { animation: out .5s 8.5s both }
+</style>
+</head>
+<body>
+<div class="all">
+  <div class="cap">One command, <b>every finding with its evidence.</b></div>
+  <div class="sub">Node 18+, zero dependencies. It renders with Playwright when Playwright is installed.</div>
+  <div class="term">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="view"><div class="scroll" style="animation: scrollup 1.9s 3.75s steps(8) both">
+    <div class="cmd" style="animation: type 1s .1s steps(62) both">node scripts/seo-check.mjs --url http://localhost:4301 --crawl 300</div>
+    <div class="ln hd" style="animation: fade .15s 1.4s both"># seo-check: http://localhost:4301/</div>
+    <div class="ln hd" style="animation: fade .15s 1.7s both">Technical score <b>55/100</b> · 0 P1 · 39 P2 · 44 P3</div>
+    <div class="ln" style="animation: fade .15s 1.9s both">7 pages · 7 sitemap URLs · rendered with Playwright Chromium · local build: host, https and www checks skipped</div>
+      <div class="ln" style="animation: fade .12s 2.30s both">- <span class="p2">P2</span> <span class="id">crawl.no-links</span> The home page has no internal &lt;a href&gt; links in its served HTML, so crawlers that don&#x27;t run JavaScript can&#x27;t reach any other page from it. (/)</div>
+      <div class="ln" style="animation: fade .12s 2.46s both">- <span class="p2">P2</span> <span class="id">description.missing</span> No meta description. (/)</div>
+      <div class="ln" style="animation: fade .12s 2.62s both">- <span class="p2">P2</span> <span class="id">html.lang</span> No lang attribute on &lt;html&gt;. (/)</div>
+      <div class="ln" style="animation: fade .12s 2.78s both">- <span class="p2">P2</span> <span class="id">render.content-js-only</span> The raw HTML has 0 words; the rendered page has 202. Google renders later, but AI crawlers and link previews do not run JavaScript and see an empty shell. Prerender or server-render public pages. (/)</div>
+      <div class="ln" style="animation: fade .12s 2.94s both">- <span class="p2">P2</span> <span class="id">sitemap.redirect</span> Sitemap lists a URL that redirects (302 → /login); list the final URL. (/app)</div>
+      <div class="ln" style="animation: fade .12s 3.10s both">- <span class="p2">P2</span> <span class="id">social.description</span> No og:description and no meta description: shared links show no summary. (/)</div>
+      <div class="ln" style="animation: fade .12s 3.26s both">- <span class="p2">P2</span> <span class="id">social.image-svg</span> og:image is an SVG; Facebook, X, LinkedIn and Slack do not show SVG previews. Use a PNG or JPEG. (/)</div>
+      <div class="ln" style="animation: fade .12s 3.42s both">- <span class="p2">P2</span> <span class="id">soft-404</span> A made-up URL returns 200 with title &quot;Harbor&quot; instead of 404. Unknown URLs become indexable duplicates (typical SPA fallback); return a real 404 or noindex the not-found view. (/seo-check-30rw9xmb)</div>
+      <div class="ln" style="animation: fade .12s 3.58s both">- <span class="p2">P2</span> <span class="id">title.duplicate</span> 7 pages share the title &quot;Harbor&quot;: /, /features, /pricing, /blog …. (/)</div>
+      <div class="ln" style="animation: fade .12s 3.74s both">- <span class="p3">P3</span> <span class="id">canonical.other</span> Canonicalised to another page: /. Fine for duplicates; wrong for a page that should rank. (/features)</div>
+      <div class="ln" style="animation: fade .12s 3.90s both">- <span class="p3">P3</span> <span class="id">icons.apple-touch</span> No apple-touch-icon (180×180 PNG) for iOS home screens and iMessage link previews. (/)</div>
+      <div class="ln" style="animation: fade .12s 4.06s both">- <span class="p3">P3</span> <span class="id">icons.theme-color</span> No &lt;meta name=&quot;theme-color&quot;&gt;; mobile browser bars and some link previews (Discord) use it for the accent colour. (/)</div>
+      <div class="ln" style="animation: fade .12s 4.22s both">- <span class="p3">P3</span> <span class="id">img.dimensions</span> 1 image(s) without width and height (layout shift). (/)</div>
+      <div class="ln" style="animation: fade .12s 4.38s both">- <span class="p3">P3</span> <span class="id">sitemap.lastmod-uniform</span> Every &lt;lastmod&gt; is 2026-11-18: a build-time stamp, not real change dates, so search engines learn to ignore it. (/sitemap.xml)</div>
+      <div class="ln" style="animation: fade .12s 4.54s both">- <span class="p3">P3</span> <span class="id">social.image-alt</span> No og:image:alt (or twitter:image:alt) for screen-reader users of the preview. (/)</div>
+      <div class="ln" style="animation: fade .12s 4.70s both">- <span class="p3">P3</span> <span class="id">social.twitter-card</span> No twitter:card; X shows at most a small card. Use summary_large_image for a full-width image. (/)</div>
+      <div class="ln" style="animation: fade .12s 4.86s both">- <span class="p3">P3</span> <span class="id">title.changes</span> JavaScript changes the title from &quot;Harbor&quot; to &quot;Harbor: a calm read-it-later app for links, notes and files&quot;; non-rendering crawlers see the first. (/)</div>
+      <div class="ln" style="animation: fade .12s 5.02s both">- <span class="p3">P3</span> <span class="id">title.short</span> Title is only 6 characters: &quot;Harbor&quot;. (/)</div>
+    <div class="cmd" style="animation: type2 .4s 5.58s steps(7) both">echo $?</div>
+    <div class="ln hd" style="animation: fade .15s 6.08s both">0</div>
+    </div></div>
+  </div>
+</div>
+</body>
+</html>

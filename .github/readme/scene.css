@@ -1,0 +1,34 @@
+/* Shared look for Crawlspace's README scenes: the Crawl Map site's palette and type (brand/brand.json).
+   Render one with front-door's media skill:
+   node <front-door>/skills/media/scripts/render.mjs .github/readme/<scene>.html --out .github/readme/<scene>.gif */
+@font-face { font-family: Grotesk; font-weight: 300 700; src: url(fonts/space-grotesk-latin-wght-normal.woff2) }
+@font-face { font-family: Mono; font-weight: 400; src: url(fonts/space-mono-latin-400-normal.woff2) }
+@font-face { font-family: Mono; font-weight: 700; src: url(fonts/space-mono-latin-700-normal.woff2) }
+:root {
+  --bg: #0b1424; --panel: #0d1a2e; --raise: #13233d; --grid: #14213a; --rule: #22314d; --edge: #2c3d5e;
+  --ink: #dbe6f5; --muted: #a9b8cf; --faint: #8796ad;
+  --cyan: #5ad1e6; --cyan-hi: #a6ecf7; --amber: #f2b84b; --red: #ff7b7b;
+  --survey: #007a8a; --tracing: #eef3f9; --blueprint: #0b1424;
+}
+* { box-sizing: border-box; margin: 0 }
+html, body { width: 800px; height: 450px; overflow: hidden }
+body { background: var(--bg); color: var(--ink); font-family: Grotesk, sans-serif; position: relative }
+.grid { position: absolute; inset: 0;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px; background-position: -1px -1px }
+.all { position: absolute; inset: 0 }
+.cap { position: absolute; left: 40px; top: 26px; font-weight: 700; font-size: 23px; letter-spacing: -.3px }
+.cap b { color: var(--amber); font-weight: 700 }
+.cap code { font: 700 19px Mono; color: var(--cyan) }
+.sub { position: absolute; left: 40px; top: 59px; font-weight: 400; font-size: 14px; color: var(--muted) }
+.sub code, .mono { font-family: Mono }
+.tag { display: inline-block; white-space: nowrap; font: 700 10.5px/1 Mono; padding: 4px 6px; border-radius: 4px; vertical-align: middle }
+.p1 { background: rgba(255, 123, 123, .16); color: var(--red) }
+.p2 { background: rgba(242, 184, 75, .16); color: var(--amber) }
+.p3 { background: rgba(169, 184, 207, .14); color: var(--muted) }
+.ok { background: rgba(90, 209, 230, .14); color: var(--cyan) }
+@keyframes pop { 0% { transform: scale(0) } 70% { transform: scale(1.15) } 100% { transform: scale(1) } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fadeout { to { opacity: 0 } }
+@keyframes out { to { opacity: 0 } }
