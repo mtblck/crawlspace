@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- "Link previews": Harbor's blog post as scripts/social-preview.mjs draws it on five platforms,
+     before (client-rendered build: og:title "Harbor", an SVG og:image, no description) and after the fixes.
+     Text from mb-portfolio public/skills/crawlspace/harbor/files/harbor-site.mjs and the script's two real runs.
+     The share image is a stand-in for Harbor's og.png. Render: render.mjs previews.html --out previews.gif --seconds 8 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="800x450">
+<title>Crawlspace: link previews</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+body { background: var(--survey) }
+.cap { color: var(--tracing) }
+.cap b { color: var(--amber) }
+.sub { color: #c9eef2 }
+.tile { position: absolute; width: 238px; height: 150px }
+.tile .pf { font: 700 10px/1 Mono; letter-spacing: 1px; color: #c9eef2; text-transform: uppercase; margin-bottom: 7px }
+.card { position: absolute; top: 17px; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 10px; overflow: hidden; color: #1d2733 }
+.state { position: absolute; inset: 0 }
+.before { animation: fadeout .25s var(--t) both }
+.after { opacity: 0; animation: fade .3s var(--t) both }
+.noimg { background: #e6e9ee; color: #7b8494; font: 400 10px Grotesk; display: flex; align-items: center; justify-content: center }
+.img { background: #f6f1e7; display: flex; align-items: center; justify-content: center; gap: 7px; border-bottom: 3px solid #e8673c }
+.img .arch { width: 20px; height: 22px; border: 5px solid #12324a; border-bottom: 0; border-radius: 12px 12px 0 0; position: relative }
+.img .arch::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #e8673c; left: 2px; top: 7px }
+.img b { font: 700 17px Grotesk; color: #12324a }
+.t { font: 700 11px/1.25 Grotesk; color: #1d2733 }
+.d { font: 400 9.5px/1.3 Grotesk; color: #5b6472; margin-top: 2px }
+.h { font: 400 9px/1 Grotesk; color: #7b8494; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px }
+.txt { position: absolute; left: 10px; right: 10px }
+.strip { position: absolute; left: 30px; right: 30px; top: 402px; height: 30px; border-radius: 8px; background: rgba(11, 20, 36, .88);
+  font: 400 11px/30px Mono; color: var(--ink); padding: 0 12px; white-space: nowrap; overflow: hidden }
+.strip span { position: absolute; left: 12px }
+.all { animation: out .5s 7.5s both }
+</style>
+</head>
+<body>
+<div class="all">
+  <div class="cap">Every shared link, <b>previewed before you post it.</b></div>
+  <div class="sub">Slack, Facebook, X, LinkedIn and iMessage, drawn from the served HTML the way their scrapers see it.</div>
+
+  <!-- Slack -->
+  <div class="tile" style="left: 30px; top: 92px; --t: 1.6s">
+    <div class="pf">Slack</div>
+    <div class="card">
+      <div class="state before"><div class="txt" style="top: 12px; border-left: 3px solid #d5d9e0; padding-left: 8px"><div class="t" style="font-weight: 400; font-size: 9.5px">localhost</div><div class="t" style="color: #1264a3">Harbor</div></div></div>
+      <div class="state after"><div class="txt" style="top: 8px; bottom: 8px; border-left: 3px solid #d5d9e0; padding-left: 8px">
+        <div class="t" style="font-size: 9.5px">Harbor</div><div class="t" style="color: #1264a3">Read it later, without the guilt | Harbor</div>
+        <div class="d">A read-it-later list grows faster than anyone reads it. Three habits…</div>
+        <div class="img" style="position: absolute; left: 8px; width: 120px; height: 46px; bottom: 0; border-radius: 5px"><i class="arch" style="transform: scale(.7)"></i><b style="font-size: 12px">Harbor</b></div></div></div>
+    </div>
+  </div>
+
+  <!-- Facebook -->
+  <div class="tile" style="left: 281px; top: 92px; --t: 2.0s">
+    <div class="pf">Facebook</div>
+    <div class="card">
+      <div class="state before"><div class="noimg" style="height: 52px">no image</div><div class="txt" style="top: 62px"><div class="h">localhost</div><div class="t">Harbor</div></div></div>
+      <div class="state after"><div class="img" style="height: 66px"><i class="arch"></i><b>Harbor</b></div>
+        <div class="txt" style="top: 66px; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: #f0f2f5"><div class="h">localhost</div><div class="t">Read it later, without the guilt | Harbor</div><div class="d">A read-it-later list grows faster than anyone reads it…</div></div></div>
+    </div>
+  </div>
+
+  <!-- X -->
+  <div class="tile" style="left: 532px; top: 92px; --t: 2.4s">
+    <div class="pf">X</div>
+    <div class="card">
+      <div class="state before"><div class="noimg" style="position: absolute; left: 0; top: 0; bottom: 0; width: 80px">no image</div><div class="txt" style="left: 92px; top: 14px"><div class="h" style="text-transform: none">localhost</div><div class="t">Harbor</div></div></div>
+      <div class="state after"><div class="img" style="height: 106px"><i class="arch"></i><b>Harbor</b></div>
+        <div class="txt" style="top: 112px"><div class="h" style="text-transform: none">From localhost</div></div></div>
+    </div>
+  </div>
+
+  <!-- LinkedIn -->
+  <div class="tile" style="left: 30px; top: 248px; --t: 2.8s">
+    <div class="pf">LinkedIn</div>
+    <div class="card">
+      <div class="state before"><div class="noimg" style="height: 52px">no image</div><div class="txt" style="top: 62px"><div class="t">Harbor</div><div class="h" style="text-transform: none; margin-top: 3px">localhost</div></div></div>
+      <div class="state after"><div class="img" style="height: 84px"><i class="arch"></i><b>Harbor</b></div>
+        <div class="txt" style="top: 92px"><div class="t">Read it later, without the guilt | Harbor</div><div class="h" style="text-transform: none; margin-top: 3px">localhost</div></div></div>
+    </div>
+  </div>
+
+  <!-- iMessage -->
+  <div class="tile" style="left: 281px; top: 248px; --t: 3.2s">
+    <div class="pf">iMessage</div>
+    <div class="card" style="border-radius: 16px; background: #e9e9eb">
+      <div class="state before"><div class="noimg" style="height: 62px; background: #dcdde1">no image</div><div class="txt" style="top: 72px"><div class="t">Harbor</div><div class="h" style="text-transform: none; margin-top: 3px">localhost</div></div></div>
+      <div class="state after"><div class="img" style="height: 84px"><i class="arch"></i><b>Harbor</b></div>
+        <div class="txt" style="top: 92px"><div class="t">Read it later, without the guilt | Harbor</div><div class="h" style="text-transform: none; margin-top: 3px">localhost</div></div></div>
+    </div>
+  </div>
+
+  <!-- The page's findings -->
+  <div class="tile" style="left: 532px; top: 248px">
+    <div class="pf">Its findings</div>
+    <div class="card" style="background: var(--bg); color: var(--ink); padding: 10px 12px; font: 400 10px/1.5 Mono">
+      <div class="state before" style="--t: 1.4s; padding: 10px 12px">
+        <div><span class="tag p2">P2</span> social.description</div><div style="margin-top: 5px"><span class="tag p2">P2</span> social.image-svg</div>
+        <div style="margin-top: 5px"><span class="tag p3">P3</span> social.image-alt</div><div style="margin-top: 5px"><span class="tag p3">P3</span> social.twitter-card</div></div>
+      <div class="state after" style="--t: 3.6s; padding: 10px 12px; color: var(--cyan)"><span class="tag ok">OK</span> No social card problems found.</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

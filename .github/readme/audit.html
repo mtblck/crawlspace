@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- "What it does": one page fetched raw and rendered, then the findings it proves.
+     Every word is from Harbor's real run (seo-check.mjs --crawl 300 on mb-portfolio's harbor-site.mjs before):
+     the served shell, the rendered H1, 0 vs 202 words, four of the 18 finding kinds, 55/100 with 39 P2 and 44 P3.
+     Render: render.mjs audit.html --out audit.gif --seconds 8 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="800x450">
+<title>Crawlspace: raw vs rendered</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+body { background: var(--panel) }
+.doc { position: absolute; top: 100px; width: 186px; height: 316px; border: 1px solid var(--edge); border-radius: 12px;
+  background: var(--bg); overflow: hidden }
+.doc .head { height: 30px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 6px; padding: 0 12px;
+  font: 400 10.5px Mono; color: var(--faint) }
+.doc .head i { width: 7px; height: 7px; border-radius: 50%; background: var(--edge) }
+.doc .who { position: absolute; left: 12px; top: 42px; font: 700 10.5px/1 Mono; letter-spacing: 1px; color: var(--faint); text-transform: uppercase }
+.code { position: absolute; left: 12px; right: 10px; top: 66px; font: 400 10.5px/1.75 Mono; color: var(--muted) }
+.code div { opacity: 0 }
+.code .t { color: var(--cyan) }
+.bars { position: absolute; left: 12px; right: 12px; top: 66px }
+.bars .h1 { font: 700 15px/1.2 Grotesk; color: var(--ink); margin-bottom: 12px; opacity: 0 }
+.bar { height: 7px; border-radius: 4px; background: var(--edge); margin-bottom: 9px; transform-origin: left; transform: scaleX(0) }
+.count { position: absolute; left: 12px; bottom: 14px; font: 700 26px/1 Grotesk; transform: scale(0); transform-origin: left bottom }
+.count small { font: 400 11px Mono; color: var(--faint); margin-left: 4px }
+.vs { position: absolute; left: 228px; top: 248px; font: 700 13px Mono; color: var(--faint) }
+.list { position: absolute; left: 456px; top: 148px; width: 314px }
+.row { border: 1px solid var(--rule); background: var(--bg); border-radius: 10px; padding: 7px 12px 8px; margin-bottom: 6px; opacity: 0 }
+.row .id { font: 700 11.5px Mono; color: var(--ink); margin-left: 6px; vertical-align: middle }
+.row p { font: 400 11px/1.35 Grotesk; color: var(--muted); margin-top: 4px }
+.row.hit { border-color: rgba(242, 184, 75, .55) }
+.score { position: absolute; left: 456px; top: 100px; width: 314px; height: 40px; border-radius: 10px; background: var(--raise);
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; opacity: 0 }
+.score b { font: 700 22px Grotesk; color: var(--amber); margin-right: 4px }
+.scan { position: absolute; left: 0; right: 0; height: 2px; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); top: 30px; opacity: 0 }
+@keyframes scan { 0% { top: 30px; opacity: 0 } 8% { opacity: 1 } 90% { opacity: 1 } 100% { top: 316px; opacity: 0 } }
+@keyframes grow { to { transform: scaleX(1) } }
+.all { animation: out .5s 7.5s both }
+</style>
+</head>
+<body>
+<div class="all">
+  <div class="cap">What the server sends, <b>and what crawlers miss.</b></div>
+  <div class="sub">Every page is fetched raw, the way a crawler does, and again in a real browser.</div>
+
+  <div class="doc" style="left: 30px">
+    <div class="head"><i></i><i></i><i></i><span>localhost:4301/</span></div>
+    <div class="who">Raw HTML</div>
+    <div class="scan" style="animation: scan .9s .3s both"></div>
+    <div class="code">
+      <div style="animation: fade .2s .45s both">&lt;<span class="t">title</span>&gt;Harbor&lt;/<span class="t">title</span>&gt;</div>
+      <div style="animation: fade .2s .65s both">&lt;<span class="t">body</span>&gt;</div>
+      <div style="animation: fade .2s .85s both">&nbsp;&lt;<span class="t">div</span> id="root"&gt;</div>
+      <div style="animation: fade .2s .85s both">&nbsp;&lt;/<span class="t">div</span>&gt;</div>
+      <div style="animation: fade .2s 1.05s both">&nbsp;&lt;<span class="t">script</span> src="/app.js"&gt;</div>
+    </div>
+    <div class="count" style="color: var(--amber); animation: pop .35s 1.4s both">0<small>words</small></div>
+  </div>
+
+  <div class="vs" style="animation: fade .3s 1.7s both; opacity: 0">vs</div>
+
+  <div class="doc" style="left: 256px">
+    <div class="head"><i></i><i></i><i></i><span>localhost:4301/</span></div>
+    <div class="who">Rendered</div>
+    <div class="scan" style="animation: scan .9s 1.9s both"></div>
+    <div class="bars">
+      <div class="h1" style="animation: fade .3s 2.05s both">Everything you saved, safe in one place.</div>
+      <div class="bar" style="width: 100%; animation: grow .3s 2.25s both"></div>
+      <div class="bar" style="width: 92%; animation: grow .3s 2.35s both"></div>
+      <div class="bar" style="width: 97%; animation: grow .3s 2.45s both"></div>
+      <div class="bar" style="width: 70%; animation: grow .3s 2.55s both"></div>
+      <div class="bar" style="width: 100%; animation: grow .3s 2.65s both"></div>
+      <div class="bar" style="width: 84%; animation: grow .3s 2.75s both"></div>
+    </div>
+    <div class="count" style="color: var(--cyan); animation: pop .35s 2.95s both">202<small>words</small></div>
+  </div>
+
+  <div class="list">
+    <div class="row hit" style="animation: rise .3s 3.4s both"><span class="tag p2">P2</span><span class="id">render.content-js-only</span>
+      <p>The raw HTML has 0 words; the rendered page has 202.</p></div>
+    <div class="row" style="animation: rise .3s 3.9s both"><span class="tag p2">P2</span><span class="id">title.duplicate</span>
+      <p>7 pages share the title "Harbor".</p></div>
+    <div class="row" style="animation: rise .3s 4.3s both"><span class="tag p2">P2</span><span class="id">soft-404</span>
+      <p>A made-up URL returns 200 with title "Harbor" instead of 404.</p></div>
+    <div class="row" style="animation: rise .3s 4.7s both"><span class="tag p2">P2</span><span class="id">crawl.no-links</span>
+      <p>The home page has no internal &lt;a href&gt; links in its served HTML.</p></div>
+  </div>
+  <div class="score" style="animation: rise .35s 5.3s both"><b>55/100</b><span class="tag p1">0 P1</span><span class="tag p2">39 P2</span><span class="tag p3">44 P3</span></div>
+</div>
+</body>
+</html>

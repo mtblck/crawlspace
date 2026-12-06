@@ -1,0 +1,24 @@
+{
+  "$about": "The launch checklist loop: templates/checklist.html with Harbor's checklist.json (mb-portfolio public/skills/crawlspace/harbor/files/harbor-checklist.json, ticks cleared), served from one folder, e.g. python3 -m http.server 4400. Capture with front-door's media skill: capture.mjs .github/readme/shots.json",
+  "url": "http://localhost:4400",
+  "viewport": { "width": 900, "height": 640 },
+  "scale": 2,
+  "theme": "dark",
+  "width": 1600,
+  "shots": [
+    {
+      "name": "checklist",
+      "alt": "Harbor's launch checklist: two P2 items are ticked off, a note is typed under one, and the count goes from 0 to 2 of 29 done",
+      "start": "/",
+      "crop": { "x": 0, "y": 0, "width": 900, "height": 640 },
+      "pad": 0,
+      "lead": 800,
+      "steps": [
+        { "click": "label[for='c-finding.render.content-js-only']", "wait": 700 },
+        { "type": "textarea[id='n-finding.render.content-js-only']", "text": "One file per route at build time.", "delay": 45, "wait": 500 },
+        { "click": "label[for='c-finding.title.duplicate']", "wait": 600 }
+      ],
+      "hold": 1800
+    }
+  ]
+}

@@ -1,11 +1,11 @@
-<p align="center">
+<h1 align="center">
   <a href="https://mattblack.space/skills/crawlspace/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/readme/logo-dark.svg" />
-      <img src=".github/readme/logo-light.svg" alt="Crawlspace" width="340" />
+      <source media="(prefers-color-scheme: dark)" srcset="brand/logo-horizontal-dark.svg" />
+      <img src="brand/logo-horizontal.svg" alt="Crawlspace" width="340" />
     </picture>
   </a>
-</p>
+</h1>
 
 <h3 align="center">SEO audits that show their evidence.</h3>
 
@@ -24,22 +24,19 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1F1A14" /></a>
-  <a href="CHANGELOG.md"><img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-1F1A14" /></a>
-  <a href="https://github.com/mtblck/claude-marketplace"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-1F1A14" /></a>
-  <a href="#the-checker"><img alt="Checker: Node 18+, zero dependencies" src="https://img.shields.io/badge/checker-zero_dependencies-1F1A14" /></a>
-  <a href="https://mattblack.space/skills/crawlspace/"><img alt="Live at mattblack.space" src="https://img.shields.io/badge/live-mattblack.space-9C4A0C" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0b1424" /></a>
+  <a href="CHANGELOG.md"><img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-0b1424" /></a>
+  <a href="https://github.com/mtblck/claude-marketplace"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-0b1424" /></a>
+  <a href="#the-checker"><img alt="Checker: Node 18+, zero dependencies" src="https://img.shields.io/badge/checker-zero_dependencies-0b1424" /></a>
+  <a href="https://mattblack.space/skills/crawlspace/"><img alt="Live at mattblack.space" src="https://img.shields.io/badge/live-mattblack.space-007a8a" /></a>
 </p>
 
 <p align="center">
-  <a href="https://mattblack.space/skills/crawlspace/#how">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.webp" />
-      <img src=".github/readme/hero-light.webp" alt="Two score gauges: Harbor, before, at 55 with 39 P2 and 44 P3 findings, an arrow, and 100 after the fixes with none" width="560" />
-    </picture>
+  <a href="https://mattblack.space/skills/crawlspace/run/">
+    <img src=".github/readme/hero.png" alt="The seven pages of Harbor drawn as a crawl map: before the fixes every page is flagged amber, the links between them are dashed because the served HTML has none, and the score is 55 with 39 P2 and 44 P3 findings; after the fixes six pages are linked, none flagged, and the score is 100" width="800" />
   </a>
 </p>
-<p align="center"><sub>Harbor, a made-up six-page app, audited as a client-rendered site and again after its fixes. <a href="https://mattblack.space/skills/crawlspace/#how">See the whole run</a>.</sub></p>
+<p align="center"><sub>Harbor, a made-up app, audited as a client-rendered site and again after its fixes. <a href="https://mattblack.space/skills/crawlspace/run/">See the whole run</a>.</sub></p>
 
 ## What it does
 
@@ -54,10 +51,7 @@ can see. Every finding is verified before it is graded **P1** (blocks indexing),
 visibility or clicks) or **P3** (polish). Nothing changes unless you ask for fixes.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/findings-dark.webp" />
-    <img src=".github/readme/findings-light.webp" alt="Harbor's audit at 55/100: nine P2 findings, each with its check id, what was found and how many pages it affects, such as render.content-js-only: the raw HTML has 0 words, the rendered page has 202" width="680" />
-  </picture>
+  <img src=".github/readme/audit.gif" alt="The Harbor home page is fetched raw, which is an empty root div with 0 words, and rendered, with 202 words; then four P2 findings appear, render.content-js-only, title.duplicate, soft-404 and crawl.no-links, and the score 55/100" width="800" />
 </p>
 
 Built for Vite and React single-page apps and Next.js on Vercel, and works on any site. In
@@ -126,6 +120,10 @@ node scripts/seo-check.mjs --url http://localhost:4173 --baseline seo.json   # w
 node scripts/seo-check.mjs --url https://new.example.com --redirects old-urls.csv   # after a migration
 ```
 
+<p align="center">
+  <img src=".github/readme/checker.gif" alt="The checker run on the client-rendered Harbor build: the command is typed, the score 55/100 with 0 P1, 39 P2 and 44 P3 appears, one line per kind of finding scrolls past, and echo $? prints 0 because there is no P1" width="800" />
+</p>
+
 It reads robots.txt (RFC 9309 matching, with an access table for search engines,
 AI search fetchers, training crawlers and control tokens), the sitemap or sitemap
 index, and an even sample of sitemap URLs (or a crawl from the home page), then
@@ -160,7 +158,7 @@ Slack, Facebook, X, LinkedIn and iMessage (HTML, plus a PNG with Playwright), fr
 only, the way the scrapers see it. The layouts are close approximations, not pixel copies.
 
 <p align="center">
-  <img src=".github/readme/previews.webp" alt="Link previews for Harbor's blog post on Slack, Facebook, X, LinkedIn and iMessage, each with its title, description and the Harbor share image" width="560" />
+  <img src=".github/readme/previews.gif" alt="A Harbor blog post as a link on Slack, Facebook, X, LinkedIn and iMessage: first a bare title with no image and four social findings, then, after the fixes, each card fills in with its title, description and share image and the findings read No social card problems found" width="800" />
 </p>
 
 ### Field Core Web Vitals
@@ -186,10 +184,7 @@ set-up-once steps, ticks, dates and notes, and "Copy as Markdown". Published as 
 save into the page; re-runs carry ticks over and move fixed items to their own section.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/checklist-dark.webp" />
-    <img src=".github/readme/checklist-light.webp" alt="Harbor launch checklist, 2 of 29 done: under Fix soon, P2 items such as Prerender the public pages and Give each page its own title, each with the pages it affects and a note" width="560" />
-  </picture>
+  <img src=".github/readme/checklist.gif" alt="The Harbor launch checklist at 0 of 29 done: Prerender the public pages is ticked and a note typed under it, then Give each page its own title is ticked, and the count reads 2 of 29 done" width="720" />
 </p>
 
 ## How the repo is laid out

@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- The README hero: Harbor's site as a crawl map, audited before and after its fixes.
+     Numbers from a real run of scripts/seo-check.mjs --crawl 300 on Harbor's two builds
+     (mb-portfolio public/skills/crawlspace/harbor/files): 55/100 with 39 P2 and 44 P3, then 100/100.
+     Render: render.mjs hero.html --still --out hero.png -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="800x450">
+<title>Crawlspace: README hero</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+.panel { position: absolute; top: 104px; width: 346px; height: 318px; border: 1px solid var(--rule); border-radius: 14px;
+  background: rgba(13, 26, 46, .88); overflow: hidden }
+.panel h3 { position: absolute; left: 18px; top: 14px; font: 700 11px/1 Mono; letter-spacing: 1.2px; color: var(--faint); text-transform: uppercase }
+.score { position: absolute; right: 18px; top: 8px; font: 700 28px/1 Grotesk; letter-spacing: -.5px }
+.score small { font-size: 13px; color: var(--faint); font-weight: 400 }
+.foot { position: absolute; left: 18px; right: 18px; bottom: 14px; font: 400 12px/1.4 Mono; color: var(--muted); display: flex; gap: 8px; align-items: center }
+svg { position: absolute; left: 0; top: 34px }
+.lbl { font: 400 10.5px Mono; fill: var(--muted) }
+.arrow { position: absolute; left: 392px; top: 250px; font: 700 22px Grotesk; color: var(--faint) }
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div class="all">
+  <div class="cap">Find out where crawlers <b>get stuck.</b></div>
+  <div class="sub">Harbor, a made-up seven-page app, audited as a client-rendered site and again after its fixes.</div>
+
+  <div class="panel" style="left: 30px">
+    <h3>Harbor · before</h3>
+    <div class="score" style="color: var(--amber)">55<small>/100</small></div>
+    <svg width="346" height="240" viewBox="100 50 640 400">
+      <g stroke="#2c3d5e" stroke-width="3" stroke-dasharray="6 8" fill="none">
+        <path d="M400 90 L150 240 M400 90 L290 270 M400 90 L510 270 M400 90 L650 240 M510 270 L510 400"/>
+      </g>
+      <g fill="#0d1a2e" stroke="#f2b84b" stroke-width="5">
+        <circle cx="400" cy="90" r="24"/><circle cx="150" cy="240" r="20"/><circle cx="290" cy="270" r="20"/>
+        <circle cx="510" cy="270" r="20"/><circle cx="650" cy="240" r="20"/><circle cx="510" cy="400" r="20"/>
+        <circle cx="690" cy="400" r="20" stroke-dasharray="7 6"/>
+      </g>
+      <g fill="#f2b84b"><circle cx="400" cy="90" r="9"/><circle cx="150" cy="240" r="7"/><circle cx="290" cy="270" r="7"/>
+        <circle cx="510" cy="270" r="7"/><circle cx="650" cy="240" r="7"/><circle cx="510" cy="400" r="7"/><circle cx="690" cy="400" r="7"/></g>
+      <g class="lbl" style="font-size: 19px">
+        <text x="440" y="84">/</text><text x="115" y="290">/features</text><text x="250" y="320">/pricing</text>
+        <text x="533" y="312">/blog</text><text x="600" y="290">/about</text><text x="400" y="440">/blog/…guilt</text><text x="650" y="450">/app</text>
+      </g>
+    </svg>
+    <div class="foot"><span class="tag p1">0 P1</span><span class="tag p2">39 P2</span><span class="tag p3">44 P3</span><span>no &lt;a href&gt; links</span></div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <div class="panel" style="left: 424px">
+    <h3>After the fixes</h3>
+    <div class="score" style="color: var(--cyan)">100<small>/100</small></div>
+    <svg width="346" height="240" viewBox="100 50 640 400">
+      <g stroke="#5ad1e6" stroke-width="4" fill="none" opacity=".8">
+        <path d="M400 90 L150 240 M400 90 L290 270 M400 90 L510 270 M400 90 L650 240 M510 270 L510 400"/>
+      </g>
+      <g fill="#0d1a2e" stroke="#5ad1e6" stroke-width="5">
+        <circle cx="400" cy="90" r="24"/><circle cx="150" cy="240" r="20"/><circle cx="290" cy="270" r="20"/>
+        <circle cx="510" cy="270" r="20"/><circle cx="650" cy="240" r="20"/><circle cx="510" cy="400" r="20"/>
+      </g>
+      <g fill="#5ad1e6"><circle cx="400" cy="90" r="9"/><circle cx="150" cy="240" r="7"/><circle cx="290" cy="270" r="7"/>
+        <circle cx="510" cy="270" r="7"/><circle cx="650" cy="240" r="7"/><circle cx="510" cy="400" r="7"/></g>
+      <g class="lbl" style="font-size: 19px">
+        <text x="440" y="84">/</text><text x="115" y="290">/features</text><text x="250" y="320">/pricing</text>
+        <text x="533" y="312">/blog</text><text x="600" y="290">/about</text><text x="400" y="440">/blog/…guilt</text>
+      </g>
+    </svg>
+    <div class="foot"><span class="tag ok">0 findings</span><span>6 pages, every one linked</span></div>
+  </div>
+</div>
+</body>
+</html>
