@@ -310,3 +310,10 @@ test('ai-logs.mjs: hostile and awkward lines', async () => {
   writeFileSync(join(dir, 'arr.json'), '[{"email":jane@example.com}]')
   assert.doesNotMatch((await node('ai-logs.mjs', ['--logs', join(dir, 'arr.json')])).stderr, /jane/)
 })
+
+test('the checklist page script runs into its main function', () => {
+  const html = readFileSync(join(S, '..', 'templates', 'checklist.html'), 'utf8')
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  // the opening statement needs its semicolon, or the function after it is called on a string
+  assert.match(script, /lang \|\|= 'en';\s*\(\(\) => \{/)
+})
