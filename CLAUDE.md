@@ -13,7 +13,7 @@ checker, checklist, link-preview, Search Console and field Core Web Vitals scrip
   (Added, Changed, Fixed or Removed), written for someone using the plugin, with the PR number.
 - A release moves the Unreleased lines under `## [x.y.z] - YYYY-MM-DD`, updates the compare links at the bottom,
   and bumps `version` in `.claude-plugin/plugin.json` and `VERSION` in `scripts/seo-check.mjs`, or installed copies
-  keep the old one. Merging the release PR is the approval: `release.yml` then tags the merge commit `vX.Y.Z` and
+  keep the old one, and the version badge in `README.md`. Merging the release PR is the approval: `release.yml` then tags the merge commit `vX.Y.Z` and
   makes the GitHub release from that CHANGELOG section (don't push tags by hand; for an older version, run the
   workflow with its version and commit). mtblck/claude-marketplace pins this repo by sha: bump its pin after a release.
 - The checker stays zero-dependency (Node 18+, Playwright only when it's already installed) and only sends GET
