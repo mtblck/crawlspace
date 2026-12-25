@@ -49,28 +49,42 @@ export function toNumber(v, { decimalComma = false } = {}) {
   return pct ? n / 100 : n
 }
 
-// Records keyed by the names in `columns` ({ page: /^url$/i, … }). Headers no
-// pattern matches are dropped; the first matching column wins.
-export function readTable(text, columns) {
+// Whether numbers use a decimal comma, judged from the numbers themselves: groups
+// of thousands always have three digits, so "1,5" and "1.5" give the mark away.
+// With no such number, a semicolon-separated file is taken to use commas.
+export function usesDecimalComma(values, separator) {
+  const numbers = values.filter((v) => typeof v === 'string').map((v) => v.trim()).filter((v) => /^\d[\d.,\s]*%?$/.test(v))
+  const mark = (c) => new RegExp(`\\${c}(\\d{1,2}|\\d{4,})\\s*%?$|^0\\${c}\\d`)
+  if (numbers.some((v) => mark('.').test(v))) return false
+  return numbers.some((v) => mark(',').test(v)) || separator === ';'
+}
+
+// { records, separator } from CSV, TSV or JSON (an array, or an object with rows).
+export function parseRecords(text) {
   const t = text.replace(/^\uFEFF/, '').trim()
-  let records
-  let decimalComma = false
   if (t.startsWith('[') || t.startsWith('{')) {
     const j = JSON.parse(t)
-    records = Array.isArray(j) ? j : j.rows || []
-  } else {
-    decimalComma = separatorOf(t) === ';'
-    const [head = [], ...body] = parseCsv(t)
-    records = body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])))
+    return { records: Array.isArray(j) ? j : j.rows || [], separator: null }
   }
+  const [head = [], ...body] = parseCsv(t)
+  return { records: body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))), separator: separatorOf(t) }
+}
+
+// Rows keyed by the names in `columns` ({ page: /^url$/i, … }). Headers no pattern
+// matches are dropped; the first matching column with a value wins. `numeric` names
+// the columns to judge the decimal mark by; `headers` has each name's own header.
+export function pickColumns({ records, separator }, columns, numeric = []) {
+  const headers = {}
   const rows = records.map((r) => {
     const out = {}
-    for (const [k, v] of Object.entries(r)) {
+    for (const [k, v] of Object.entries(r || {})) {
       const name = k.trim().replace(/_/g, ' ')
       const col = Object.keys(columns).find((c) => columns[c].test(name))
-      if (col && out[col] == null) out[col] = v
+      if (!col) continue
+      headers[col] ??= k
+      if (out[col] == null || out[col] === '') out[col] = v
     }
     return out
   })
-  return { rows, decimalComma }
+  return { rows, headers, decimalComma: usesDecimalComma(rows.flatMap((r) => numeric.map((c) => r[c])), separator) }
 }

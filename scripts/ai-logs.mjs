@@ -3,37 +3,30 @@
 // a site's own access logs. Zero-dependency (Node 18+), offline.
 //
 //   node ai-logs.mjs --logs access.log [--logs access.log.1.gz]
-//        [--ranges OpenAI=searchbot.json] [--checker seo.json]
+//        [--ranges OAI-SearchBot=searchbot.json] [--checker seo.json]
 //        [--json out.json] [--md out.md]
 //
-// Reads the combined log format (nginx, Apache) and JSON logs, one object per
-// line or an array (Vercel log drains, Cloudflare Logpush and similar), plain or
-// .gz. The report never includes IP addresses or query strings.
+// Reads the combined log format (nginx, Apache) and JSON logs with one object per
+// line, or an array on a single line (Vercel log drains, Cloudflare Logpush,
+// Caddy and similar), plain or .gz.
 //
-// User agents can be faked. --ranges takes an operator's published IP list
-// ({ "prefixes": [{ "ipv4Prefix": … }] }) and separates its verified requests.
+// Everything in a log except the connecting address and the status is written by
+// the visitor, so nothing here trusts it: user agents can be faked (--ranges
+// checks a crawler against its operator's published IP list), request headers
+// never stand in for the log's own fields, and paths are cleaned before printing.
+// The report has no IP addresses or query strings, and hides path segments that
+// look like email addresses or tokens.
 
-import { createReadStream, readFileSync, writeFileSync } from 'node:fs'
+import { createReadStream, writeFileSync } from 'node:fs'
 import { createGunzip } from 'node:zlib'
 import { createInterface } from 'node:readline'
 import { BlockList, isIP } from 'node:net'
+import { args, readJson } from './lib/cli.mjs'
+import { CRAWLERS } from './lib/crawlers.mjs'
+import { cell } from './lib/text.mjs'
 
-const argv = process.argv.slice(2)
-const all = (n) => argv.flatMap((a, i) => (a === `--${n}` && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []))
-const opt = (n, d) => all(n)[0] ?? d
-const help = argv.includes('--help') || argv.includes('-h')
-
-// kind: search (builds the index answers cite), user (fetches a page because
-// someone asked), training.
-const BOTS = [
-  ['OAI-SearchBot', 'search', 'OpenAI'], ['ChatGPT-User', 'user', 'OpenAI'], ['GPTBot', 'training', 'OpenAI'],
-  ['Claude-SearchBot', 'search', 'Anthropic'], ['Claude-User', 'user', 'Anthropic'], ['ClaudeBot', 'training', 'Anthropic'],
-  ['PerplexityBot', 'search', 'Perplexity'], ['Perplexity-User', 'user', 'Perplexity'],
-  ['Google-Agent', 'user', 'Google'], ['Google-GeminiNotebook', 'user', 'Google'], ['Google-NotebookLM', 'user', 'Google'],
-  ['MistralAI-User', 'user', 'Mistral'], ['DuckAssistBot', 'search', 'DuckDuckGo'],
-  ['Meta-ExternalAgent', 'training', 'Meta'], ['CCBot', 'training', 'Common Crawl'], ['Bytespider', 'training', 'ByteDance'], ['Amazonbot', 'training', 'Amazon'],
-].map(([name, kind, operator]) => ({ name, kind, operator, token: name.toLowerCase() }))
-const OPERATORS = [...new Set(BOTS.map((b) => b.operator))]
+const { all, opt, count, help } = args(process.argv.slice(2))
+const BOTS = CRAWLERS.filter((c) => c.kind.startsWith('ai-')).map((c) => ({ name: c.agent, kind: c.kind, operator: c.operator, token: c.agent.toLowerCase() }))
 
 const ASSISTANTS = [
   ['ChatGPT', /(^|\.)(chatgpt\.com|chat\.openai\.com)$/],
@@ -45,50 +38,78 @@ const ASSISTANTS = [
 
 if (help || !all('logs').length) {
   console.log(`ai-logs.mjs: AI crawler fetches and AI assistant visits from access logs
-  --logs FILE           combined-format or JSON log, plain or .gz (repeatable)
-  --ranges NAME=FILE    an operator's published IP ranges, to verify its requests
-                        (repeatable; NAME is one of ${OPERATORS.join(', ')})
+  --logs FILE           combined-format log, or JSON with one object per line,
+                        plain or .gz (repeatable)
+  --ranges NAME=FILE    a crawler's published IP ranges, to tell its real requests
+                        from fakes (repeatable, one per crawler), for example
+                        --ranges OAI-SearchBot=searchbot.json. NAME is one of
+                        ${BOTS.map((b) => b.name).join(', ').replace(/(.{1,52})(?: |$)/g, '$1\n                        ').trim()}
   --checker FILE        a seo-check --json run: lists its sitemap pages no AI search
                         crawler or assistant fetched
   --top N               rows per section (default 25)
   --json FILE           write the result as JSON
-  --md FILE             write the report as Markdown`)
+  --md FILE             write the report as Markdown
+Paths can still identify people. Read the report before sharing it.`)
   process.exit(help ? 0 : 2)
 }
-const TOP = Number(opt('top', 25))
 
 // ---------------------------------------------------------------- reading
 
-const COMBINED = /(\S+) \S+ .*?\[([^\]]+)\] "(?:[A-Z]+) (\S+)[^"]*" (\d{3}) \S+(?: "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)")?/
+// Longer lines than this are counted as unread: no real request needs it.
+const MAX_LINE = 32 * 1024
+
+// host ident user [time] "METHOD path protocol" status bytes "referrer" "user agent".
+// Each part stops at the character that ends it, so a hostile line can't make the
+// match backtrack.
+const COMBINED = /^([^[]{1,1000})\[([^\]]{1,64})\] "[A-Za-z-]+ ((?:[^\s"\\]|\\.)+)(?: (?:[^"\\]|\\.)*)?" (\d{3}) \S+ "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)"/
+
+// The address that connected: the first field, or the second after Apache's
+// "vhost:port". A forwarded-for list ("a, b") is partly the visitor's own claim, so
+// it counts as unknown.
+function connectingIp(prefix) {
+  if (prefix.includes(',')) return null
+  const [first, second] = prefix.trim().split(/\s+/)
+  return isIP(first) ? first : isIP(second || '') && /:\d+$/.test(first) ? second : null
+}
 
 const FIELDS = {
   ua: ['useragent', 'http_user_agent', 'clientrequestuseragent', 'user_agent', 'user-agent', 'ua'],
-  path: ['path', 'request_uri', 'clientrequesturi', 'clientrequestpath', 'uri', 'url', 'requestpath'],
+  path: ['path', 'request_uri', 'clientrequesturi', 'clientrequestpath', 'uri', 'url', 'requesturl', 'requestpath'],
   status: ['statuscode', 'status', 'edgeresponsestatus', 'status_code', 'responsestatuscode'],
   referer: ['referer', 'referrer', 'http_referer', 'clientrequestreferer'],
-  ip: ['clientip', 'remote_addr', 'ip', 'client_ip', 'remote_ip'],
+  ip: ['clientip', 'remote_addr', 'ip', 'client_ip', 'remote_ip', 'remoteip'],
   time: ['timestamp', 'time', 'edgestarttimestamp', 'time_local', 'date', 'ts', '@timestamp'],
 }
+// Objects a logger nests its own fields in. Others, such as headers, cookies and
+// query, hold what the visitor sent.
+const CONTAINERS = ['proxy', 'request', 'req', 'httprequest', 'http', 'response', 'res']
 
 function fromJson(o) {
-  const flat = {}
-  const walk = (x) => {
-    for (const [k, v] of Object.entries(x)) {
-      if (v && typeof v === 'object' && !Array.isArray(v)) walk(v)
-      else flat[k.toLowerCase()] ??= Array.isArray(v) ? v[0] : v
-    }
+  if (!o || typeof o !== 'object') return null
+  const own = Object.create(null)
+  const headers = Object.create(null)
+  const one = (v) => (Array.isArray(v) ? v[0] : v)
+  const take = (x, into) => {
+    for (const [k, v] of Object.entries(x)) if (v != null && typeof one(v) !== 'object') into[k.toLowerCase()] ??= one(v)
   }
-  // Vercel puts the request under `proxy`; its fields win over the outer ones
-  if (o.proxy && typeof o.proxy === 'object') walk(o.proxy)
-  walk(o)
+  const nested = Object.entries(o).filter(([k, v]) => CONTAINERS.includes(k.toLowerCase()) && v && typeof v === 'object' && !Array.isArray(v)).map(([, v]) => v)
+  // nested first: Vercel's outer path is the function's, proxy.path the request's
+  for (const x of nested) take(x, own)
+  take(o, own)
+  for (const x of [...nested, o]) for (const [k, v] of Object.entries(x)) if (/headers$/i.test(k) && v && typeof v === 'object') take(v, headers)
   const out = {}
-  for (const [f, keys] of Object.entries(FIELDS)) out[f] = keys.map((k) => flat[k]).find((v) => v != null && v !== '')
+  for (const [f, keys] of Object.entries(FIELDS)) out[f] = keys.map((k) => own[k]).find((v) => v != null && v !== '')
+  // only these two are the visitor's to state
+  out.ua ??= headers['user-agent']
+  out.referer ??= headers.referer
+  if (out.ip != null && !isIP(String(out.ip))) out.ip = null
   return out.path != null && out.ua != null ? out : null
 }
 
 function fromLine(line) {
   const t = line.trim().replace(/,$/, '')
   if (!t || t === '[' || t === ']') return undefined
+  if (t.length > MAX_LINE) return null
   if (t.startsWith('{')) {
     try {
       return fromJson(JSON.parse(t))
@@ -97,18 +118,17 @@ function fromLine(line) {
     }
   }
   const m = t.match(COMBINED)
-  return m && m[6] != null ? { ip: m[1], time: m[2], path: m[3], status: m[4], referer: m[5], ua: m[6] } : null
+  return m && { ip: connectingIp(m[1]), time: m[2], path: m[3], status: m[4], referer: m[5], ua: m[6] }
 }
 
 const day = (v) => {
-  if (v == null) return null
-  let s = v
-  if (/^\d+$/.test(String(v))) {
-    // seconds, milliseconds or nanoseconds since 1970
-    s = Number(v)
+  let s = String(v ?? '')
+  if (/^\d{9,20}(\.\d+)?$/.test(s)) {
+    // seconds, milliseconds, microseconds or nanoseconds since 1970
+    s = Number(s)
     while (s > 1e14) s /= 1000
     if (s < 1e11) s *= 1000
-  } else s = String(v).replace(/^(\d{2})\/(\w{3})\/(\d{4}):/, '$1 $2 $3 ')
+  } else s = s.slice(0, 64).replace(/^(\d{2})\/(\w{3})\/(\d{4}):/, '$1 $2 $3 ')
   const d = new Date(s)
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10)
 }
@@ -121,9 +141,16 @@ async function* entries(file) {
     raw.on('error', (e) => input.destroy(e))
   }
   let first = true
-  for await (const line of createInterface({ input, crlfDelay: Infinity })) {
-    if (first && /^\uFEFF?\s*\[\s*\{.+\]\s*$/.test(line)) {
-      for (const o of JSON.parse(line.replace(/^\uFEFF/, ''))) yield fromJson(o)
+  for await (const raw of createInterface({ input, crlfDelay: Infinity })) {
+    const line = first ? raw.replace(/^\uFEFF/, '').trim() : raw
+    if (first && /^\[\s*\{/.test(line) && line.endsWith(']')) {
+      let list
+      try {
+        list = JSON.parse(line)
+      } catch {
+        throw new Error(`Could not read --logs ${file}: not valid JSON.`)
+      }
+      for (const o of list) yield fromJson(o)
     } else {
       const e = fromLine(line)
       if (e !== undefined) yield e
@@ -132,7 +159,30 @@ async function* entries(file) {
   }
 }
 
+// ---------------------------------------------------------------- paths
+
 const ASSET = /\.(css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|mp4|webm|json|xml|txt|webmanifest)$/i
+const PRIVATE_AFTER = /^(reset|reset-password|password-reset|invite|invites|invitation|token|verify|confirm|magic|magic-link|unsubscribe|share|shared)$/i
+const isToken = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) || s.split(/[-_.~]/).some((x) => x.length >= 16 && /\d/.test(x) && /[a-z]/i.test(x))
+
+// A path fit to print: segments that look like an email address or a token, and
+// whatever follows "reset", "invite" and the like, become [hidden].
+function printable(path) {
+  let hide = false
+  return path
+    .split('/')
+    .map((s) => {
+      let plain = s
+      try {
+        plain = decodeURIComponent(s)
+      } catch {}
+      const out = s && (hide || plain.includes('@') || isToken(plain)) ? '[hidden]' : s
+      if (PRIVATE_AFTER.test(plain)) hide = true
+      return out
+    })
+    .join('/')
+}
+
 const parse = (p) => {
   try {
     return new URL(p, 'http://site.invalid')
@@ -153,25 +203,36 @@ const hostOf = (u) => {
 const bump = (m, k, by = 1) => m.set(k, (m.get(k) || 0) + by)
 const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
 
-async function main() {
+// Published IP lists ({ prefixes: [{ ipv4Prefix | ipv6Prefix }] }) by crawler name.
+// By crawler, not operator: OpenAI publishes a separate list for each of its own.
+function readRanges(values) {
   const ranges = new Map()
-  for (const r of all('ranges')) {
+  for (const r of values) {
     const i = r.indexOf('=')
-    const operator = OPERATORS.find((o) => o.toLowerCase() === r.slice(0, i).trim().toLowerCase())
-    if (i < 1 || !operator) throw new Error(`--ranges needs NAME=FILE, with NAME one of ${OPERATORS.join(', ')}`)
-    const list = ranges.get(operator) || new BlockList()
-    for (const p of JSON.parse(readFileSync(r.slice(i + 1), 'utf8')).prefixes || []) {
-      const [net, bits] = String(p.ipv4Prefix || p.ipv6Prefix || '').split('/')
+    const bot = BOTS.find((b) => b.token === r.slice(0, i).trim().toLowerCase())
+    if (i < 1 || !bot) throw new Error(`--ranges needs NAME=FILE, with NAME one of ${BOTS.map((b) => b.name).join(', ')}`)
+    const file = r.slice(i + 1)
+    const list = ranges.get(bot.name) || new BlockList()
+    let added = 0
+    for (const p of [].concat(readJson(file, 'ranges')?.prefixes || [])) {
+      const [net, bits] = String(p?.ipv4Prefix || p?.ipv6Prefix || '').split('/')
       const v = isIP(net)
-      if (v) list.addSubnet(net, Number(bits ?? (v === 4 ? 32 : 128)), `ipv${v}`)
+      if (!v) continue
+      try {
+        list.addSubnet(net, Number(bits ?? (v === 4 ? 32 : 128)), `ipv${v}`)
+        added++
+      } catch {}
     }
-    ranges.set(operator, list)
+    if (!added) throw new Error(`--ranges ${file} has no IP prefixes in it. Expected { "prefixes": [{ "ipv4Prefix": "192.0.2.0/24" }] }.`)
+    ranges.set(bot.name, list)
   }
-  const verify = (bot, ip) => {
-    const list = ranges.get(bot.operator)
-    const v = isIP(String(ip || ''))
-    return !list ? null : v ? list.check(String(ip), `ipv${v}`) : false
-  }
+  return ranges
+}
+
+async function main() {
+  const top = count('top', 25)
+  const ranges = readRanges(all('ranges'))
+  const checker = opt('checker') ? readJson(opt('checker'), 'checker') : null
 
   let lines = 0
   let unread = 0
@@ -195,22 +256,27 @@ async function main() {
         unread++
         continue
       }
-      const path = url.pathname
+      const path = printable(url.pathname)
       const status = Number(e.status) || 0
+      const redirect = status >= 300 && status < 400 && status !== 304
       const ua = String(e.ua).toLowerCase()
       const bot = BOTS.find((b) => ua.includes(b.token))
       if (bot) {
-        const b = bots.get(bot.name) || { ...bot, requests: 0, verified: ranges.has(bot.operator) ? 0 : null, ok: 0, redirect: 0, clientError: 0, serverError: 0, pages: new Set(), last: null }
+        const b = bots.get(bot.name) || { ...bot, requests: 0, verified: 0, failed: 0, unchecked: 0, ok: 0, redirect: 0, clientError: 0, serverError: 0, pages: new Set(), last: null }
         bots.set(bot.name, b)
         b.requests++
-        const v = verify(bot, e.ip)
-        if (v) b.verified++
+        const list = ranges.get(bot.name)
+        if (!list || !e.ip) b.unchecked++
+        else if (list.check(e.ip, `ipv${isIP(e.ip)}`)) b.verified++
+        else {
+          // somebody else using the name: counted, and kept out of everything below
+          b.failed++
+          continue
+        }
         if (d && (!b.last || d > b.last)) b.last = d
-        // a request that fails verification is somebody else using the name
-        if (v === false) continue
         if (status >= 500) b.serverError++
         else if (status >= 400) b.clientError++
-        else if (status >= 300) b.redirect++
+        else if (redirect) b.redirect++
         else if (status >= 200) b.ok++
         if (status >= 400) {
           const k = `${status} ${path}`
@@ -218,16 +284,16 @@ async function main() {
           x.requests++
           x.bots.add(bot.name)
           errors.set(k, x)
-        } else if (!ASSET.test(path)) {
+        } else if (!redirect && !ASSET.test(url.pathname)) {
           b.pages.add(path)
-          if (bot.kind !== 'training') {
+          if (bot.kind !== 'ai-training') {
             if (!fetched.has(path)) fetched.set(path, new Map())
             bump(fetched.get(path), bot.name)
           }
         }
         continue
       }
-      if (/bot\b|crawl|spider|slurp/.test(ua) || ASSET.test(path) || status >= 400) continue
+      if (/bot\b|crawl|spider|slurp/.test(ua) || ASSET.test(url.pathname) || redirect || status >= 400) continue
       const from = [hostOf(e.referer), String(url.searchParams.get('utm_source') || '').toLowerCase()]
       const assistant = ASSISTANTS.find(([, re]) => from.some((h) => re.test(h)))
       if (assistant) {
@@ -236,14 +302,14 @@ async function main() {
       }
     }
   }
-  if (!lines || unread === lines) throw new Error('No log lines could be read. Expected the combined log format (with referrer and user agent) or JSON with a path and a user agent.')
+  if (!lines || unread === lines) throw new Error('No log lines could be read. Expected the combined log format (with referrer and user agent) or JSON, one object per line, with a path and a user agent.')
 
-  const kinds = { search: 0, user: 1, training: 2 }
+  const kinds = { 'ai-search': 0, 'ai-user': 1, 'ai-training': 2 }
   const result = {
     lines,
     unread,
     days: [...days].sort().filter((_, i, a) => i === 0 || i === a.length - 1),
-    verifiedOperators: [...ranges.keys()],
+    checked: [...ranges.keys()],
     bots: [...bots.values()].map(({ pages, token, ...b }) => ({ ...b, pages: pages.size })).sort((a, b) => kinds[a.kind] - kinds[b.kind] || b.requests - a.requests),
     pages: [...fetched].map(([path, m]) => ({ path, requests: [...m.values()].reduce((s, n) => s + n, 0), by: Object.fromEntries(sorted(m)) })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
     errors: [...errors.values()].map((x) => ({ ...x, bots: [...x.bots].sort() })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
@@ -251,28 +317,30 @@ async function main() {
     landings: sorted(landings).map(([k, requests]) => ({ path: k.split('\u0000')[0], assistant: k.split('\u0000')[1], requests })),
     notFetched: null,
   }
-  if (opt('checker')) {
+  if (checker) {
     const strip = (p) => p.replace(/(.)\/$/, '$1')
     const seen = new Set(result.pages.map((p) => strip(p.path)))
-    result.notFetched = (JSON.parse(readFileSync(opt('checker'), 'utf8')).pages || []).filter((p) => p.inSitemap && p.status === 200).map((p) => new URL(p.finalUrl || p.url).pathname).filter((p) => !seen.has(strip(p)))
+    result.notFetched = (checker.pages || []).filter((p) => p.inSitemap && p.status === 200).map((p) => printable(new URL(p.finalUrl || p.url).pathname)).filter((p) => !seen.has(strip(p)))
   }
 
-  const md = report(result)
+  const md = report(result, top)
   if (opt('json')) writeFileSync(opt('json'), JSON.stringify(result, null, 2))
   if (opt('md')) writeFileSync(opt('md'), md)
   console.log(md)
 }
 
-function report(r) {
-  const cell = (v, n = 100) => String(v).replace(/\|/g, '\\|').slice(0, n)
+function report(r, TOP) {
   const L = ['# AI traffic in the access logs', '']
-  L.push(`${r.lines} log lines${r.days.length ? `, ${r.days.join(' to ')}` : ''}${r.unread ? ` (${r.unread} could not be read)` : ''}. ${r.verifiedOperators.length ? `Checked against published IP ranges: ${r.verifiedOperators.join(', ')}. Other crawlers are` : 'Crawlers are'} identified by user agent only, which can be faked.`)
+  L.push(`${r.lines} log lines${r.days.length ? `, ${r.days.join(' to ')}` : ''}${r.unread ? ` (${r.unread} could not be read)` : ''}. ${r.checked.length ? `Checked against published IP ranges: ${r.checked.join(', ')}. Other crawlers are` : 'Crawlers are'} identified by user agent only, which can be faked. Paths can identify people, so read this through before sharing it.`)
   L.push('', '## AI crawlers and fetchers', '')
   if (!r.bots.length) L.push('None in these logs. A CDN may have answered or blocked them before they reached this server.')
   else {
-    L.push('| Fetcher | What it does | Requests | Verified | Pages | OK / redirect / 4xx / 5xx | Last seen |', '| --- | --- | --- | --- | --- | --- | --- |')
-    const what = { search: 'builds a search index', user: 'fetches for a user', training: 'training' }
-    for (const b of r.bots) L.push(`| ${b.name} (${b.operator}) | ${what[b.kind]} | ${b.requests} | ${b.verified ?? '—'} | ${b.pages} | ${b.ok} / ${b.redirect} / ${b.clientError} / ${b.serverError} | ${b.last || '—'} |`)
+    L.push('| Fetcher | What it does | Requests | Verified / faked / not checked | Pages | OK / redirect / 4xx / 5xx | Last seen |', '| --- | --- | --- | --- | --- | --- | --- |')
+    const what = { 'ai-search': 'builds a search index', 'ai-user': 'fetches for a user', 'ai-training': 'training' }
+    for (const b of r.bots) L.push(`| ${b.name} (${b.operator}) | ${what[b.kind]} | ${b.requests} | ${b.verified} / ${b.failed} / ${b.unchecked} | ${b.pages} | ${b.ok} / ${b.redirect} / ${b.clientError} / ${b.serverError} | ${b.last || '—'} |`)
+    if (r.bots.some((b) => b.failed)) L.push('', "Faked means the address isn't in the crawler's published ranges. Only the Requests column counts them.")
+    const none = r.bots.filter((b) => b.failed && !b.verified && r.checked.includes(b.name)).map((b) => b.name)
+    if (none.length) L.push('', `**Every checked request failed for ${none.join(', ')}.** If this log sits behind a CDN or proxy, it may hold the proxy's address instead of the visitor's; if so, run again without --ranges. An out-of-date list does the same.`)
   }
   if (r.pages.length) {
     L.push('', '## Pages fetched for AI search and by assistants', '', 'A fetch means the page was read, not that an answer cited it.', '', '| Page | Requests | By |', '| --- | --- | --- |')
@@ -288,7 +356,7 @@ function report(r) {
     L.push(r.visits.map((v) => `${v.assistant} ${v.requests}`).join(' · '), '', '| Landing page | From | Requests |', '| --- | --- | --- |')
     for (const l of r.landings.slice(0, TOP)) L.push(`| ${cell(l.path)} | ${l.assistant} | ${l.requests} |`)
   }
-  if (r.notFetched) L.push('', '## Sitemap pages no AI search crawler or assistant fetched', '', r.notFetched.length ? `Of the pages in the checker run: ${r.notFetched.slice(0, 50).join(', ')}${r.notFetched.length > 50 ? ` … (${r.notFetched.length})` : ''}` : 'None: every sitemap page in the checker run was fetched.')
+  if (r.notFetched) L.push('', '## Sitemap pages no AI search crawler or assistant fetched', '', r.notFetched.length ? `Of the pages in the checker run: ${r.notFetched.slice(0, 50).map((p) => cell(p)).join(', ')}${r.notFetched.length > 50 ? ` … (${r.notFetched.length})` : ''}` : 'None: every sitemap page in the checker run was fetched.')
   return L.join('\n') + '\n'
 }
 

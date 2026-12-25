@@ -11,8 +11,9 @@
 //
 // --answers: one row per answer you collected, as CSV or JSON, with columns
 //   prompt, engine, date, answer (the text) and citations (its source URLs,
-//   separated by spaces, | or new lines; an array in JSON). Ask each prompt
-//   several times: AI answers change from one run to the next.
+//   separated by spaces, | or new lines; an array in JSON). Leave citations empty
+//   when an answer had none; rows with no answer and no citations are skipped.
+//   Ask each prompt several times: AI answers change from one run to the next.
 // --bing: Bing Webmaster Tools → AI Performance exports (grounding queries,
 //   pages, or query + page). Repeatable.
 // --google: Search Console → Generative AI performance export (Pages.csv).
@@ -20,14 +21,13 @@
 //
 // There is no combined score: the sources count different things.
 
-import { readFileSync, writeFileSync } from 'node:fs'
-import { readTable, toNumber } from './lib/table.mjs'
+import { writeFileSync } from 'node:fs'
+import { args, parseWith, readJson } from './lib/cli.mjs'
+import { parseRecords, pickColumns, toNumber } from './lib/table.mjs'
+import { cell, normalise, SPACELESS } from './lib/text.mjs'
 
-const argv = process.argv.slice(2)
-const all = (n) => argv.flatMap((a, i) => (a === `--${n}` && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []))
-const opt = (n, d) => all(n)[0] ?? d
+const { all, opt, count, help } = args(process.argv.slice(2))
 const SOURCES = ['answers', 'bing', 'google']
-const help = argv.includes('--help') || argv.includes('-h')
 if (help || !opt('site') || !SOURCES.some((s) => all(s).length)) {
   console.log(`ai-visibility.mjs: AI citations from logged answers, Bing and Google exports
   --site HOST              the site, e.g. example.com (required; subdomains count as the site)
@@ -45,9 +45,8 @@ if (help || !opt('site') || !SOURCES.some((s) => all(s).length)) {
 Give at least one of --answers, --bing or --google.`)
   process.exit(help ? 0 : 2)
 }
-const TOP = Number(opt('top', 25))
 const MIN_RUNS = 5
-const SITE = opt('site').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./i, '').toLowerCase()
+const MIN_LOST = 10 // smaller counts jump around too much to call a loss
 
 // ---------------------------------------------------------------- helpers
 
@@ -58,6 +57,8 @@ const hostOf = (u) => {
     return null
   }
 }
+// "example.com", "https://www.example.com/x" or "münchen.de" → the bare host
+const SITE = hostOf(/^https?:\/\//i.test(opt('site')) ? opt('site') : `https://${opt('site')}`)
 const isOwn = (host) => host === SITE || !!host?.endsWith(`.${SITE}`)
 // Host and path, so a page is one row whatever tracking parameters a link carries.
 const pageKey = (u) => {
@@ -69,10 +70,16 @@ const pageKey = (u) => {
   }
 }
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const names = (list) => (list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'iu') : null)
+// Whole names only ("Inlay" isn't in "Inlaying"), except beside a script that has no
+// spaces between words, where there's no edge to see.
+const LETTER = `(?![${SPACELESS}])[\\p{L}\\p{N}]`
+const named = (list) => {
+  const re = new RegExp(`(?<!${LETTER})(?:${list.map((n) => escapeRe(normalise(n))).join('|')})(?!${LETTER})`, 'iu')
+  return (text) => re.test(normalise(text))
+}
 
 // 95% Wilson interval for k of n: honest about how little a few runs say.
-export function wilson(k, n) {
+function wilson(k, n) {
   if (!n) return [0, 1]
   const z = 1.96
   const p = k / n
@@ -82,10 +89,11 @@ export function wilson(k, n) {
   return [Math.max(0, (mid - half) / d), Math.min(1, (mid + half) / d)]
 }
 
-const read = (files, columns) => files.flatMap((f) => {
-  const { rows, decimalComma } = readTable(readFileSync(f, 'utf8'), columns)
-  return rows.map((r) => ({ ...r, decimalComma }))
-})
+const read = (files, flag, columns, numeric) =>
+  files.flatMap((f) => {
+    const { rows, headers, decimalComma } = pickColumns(parseWith(parseRecords, f, flag, 'CSV or JSON'), columns, numeric)
+    return rows.map((r) => ({ ...r, headers, decimalComma }))
+  })
 
 // ---------------------------------------------------------------- logged answers
 
@@ -94,26 +102,37 @@ const ANSWER_COLS = {
   engine: /^(engine|assistant|platform|product|model)$/i,
   date: /^(date|time|timestamp)$/i,
   answer: /^(answer|response|text)$/i,
-  citations: /^(citations?|sources?|urls?|links?|cited urls?)$/i,
+  citations: /^(citations?|sources|cited urls?|urls|links)$/i,
 }
 
-function readAnswers(files) {
-  return read(files, ANSWER_COLS)
-    .filter((r) => r.prompt && (r.answer || r.citations != null))
-    .map((r) => {
-      const list = Array.isArray(r.citations) ? r.citations.map((c) => (typeof c === 'string' ? c : c?.url || '')) : String(r.citations || '').split(/[\s|]+|[,;]\s*(?=https?:\/\/)/)
-      return {
-        prompt: String(r.prompt).trim(),
-        engine: String(r.engine || 'unknown').trim(),
-        date: r.date || null,
-        answer: r.answer ? String(r.answer) : null,
-        citations: [...new Set(list.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u)))],
-      }
-    })
+// The URLs in a citations cell: plain, as Markdown links, or bare ("example.com/a").
+function citedUrls(value) {
+  const parts = Array.isArray(value) ? value.map((c) => (typeof c === 'string' ? c : c?.url || '')) : [String(value ?? '')]
+  const tokens = parts.flatMap((p) => p.replace(/\[[^\]]*\]\((https?:\/\/\S+?)\)(?=[\s|,;]|$)/gi, ' $1 ').split(/[\s|]+|[,;](?=https?:)/)).map((t) => t.replace(/^[<"]+|[>",;]+$/g, '')).filter(Boolean)
+  const urls = new Set()
+  let unread = 0
+  for (const t of tokens) {
+    const u = /^https?:\/\//i.test(t) ? t : /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(\/\S*)?$/u.test(t) ? `https://${t}` : null
+    if (u && hostOf(u)) urls.add(u)
+    else if (!/^(none|no|n\/a|[-—])$/i.test(t)) unread++
+  }
+  return { urls: [...urls], unread }
+}
+
+function readAnswers(files, flag) {
+  const rows = read(files, flag, ANSWER_COLS).filter((r) => r.prompt)
+  if (rows.length && !rows.some((r) => 'citations' in r)) throw new Error(`--${flag} ${files.join(', ')} needs a citations column. Leave it empty for answers that cited nothing.`)
+  const filled = rows.filter((r) => String(r.answer ?? '').trim() || String(r.citations ?? '').trim())
+  const out = filled.map((r) => {
+    const { urls, unread } = citedUrls(r.citations)
+    return { prompt: String(r.prompt).trim(), engine: String(r.engine || 'unknown').trim(), date: r.date || null, answer: String(r.answer ?? '').trim() || null, citations: urls, unread }
+  })
+  out.skipped = rows.length - filled.length
+  return out
 }
 
 function analyseAnswers(rows, brands, competitors) {
-  const brandRe = names(brands)
+  const hasBrand = brands.length ? named(brands) : null
   const groups = new Map()
   for (const r of rows) {
     const k = `${r.engine}\u0000${r.prompt.toLowerCase()}`
@@ -136,7 +155,7 @@ function analyseAnswers(rows, brands, competitors) {
       runs: n,
       cited,
       citedInterval: wilson(cited, n),
-      named: brandRe && withText.length ? withText.filter((r) => brandRe.test(r.answer)).length : null,
+      named: hasBrand && withText.length ? withText.filter((r) => hasBrand(r.answer)).length : null,
       runsWithText: withText.length,
       others: domains(g.runs).filter((d) => !d.own).slice(0, 5),
     }
@@ -144,20 +163,22 @@ function analyseAnswers(rows, brands, competitors) {
   const engines = [...new Set(rows.map((r) => r.engine))].map((engine) => {
     const ps = prompts.filter((p) => p.engine === engine)
     const sum = (f) => ps.reduce((s, p) => s + (f(p) || 0), 0)
-    return { engine, prompts: ps.length, answers: sum((p) => p.runs), cited: sum((p) => p.cited), promptsCited: ps.filter((p) => p.cited).length, named: brandRe ? sum((p) => p.named) : null, answersWithText: sum((p) => p.runsWithText) }
+    return { engine, prompts: ps.length, answers: sum((p) => p.runs), cited: sum((p) => p.cited), promptsCited: ps.filter((p) => p.cited).length, named: hasBrand ? sum((p) => p.named) : null, answersWithText: sum((p) => p.runsWithText) }
   })
   const own = new Map()
   for (const r of rows) for (const k of new Set(r.citations.filter((u) => isOwn(hostOf(u))).map(pageKey))) own.set(k, (own.get(k) || 0) + 1)
   const withText = rows.filter((r) => r.answer)
-  const count = (name) => ({ name, answers: withText.filter((r) => names([name]).test(r.answer)).length, of: withText.length })
+  const naming = (name) => ({ name, answers: withText.filter((r) => named([name])(r.answer)).length, of: withText.length })
   return {
     answers: rows.length,
+    skipped: rows.skipped,
+    unreadCitations: rows.reduce((n, r) => n + r.unread, 0),
     dates: rows.map((r) => r.date).filter(Boolean).map(String).sort().filter((_, i, a) => i === 0 || i === a.length - 1),
     engines,
     prompts,
     domains: domains(rows),
     ownPages: [...own].map(([page, answers]) => ({ page, answers })).sort((a, b) => b.answers - a.answers),
-    names: withText.length ? [...brands.map((b) => ({ ...count(b), own: true })), ...competitors.map((c) => ({ ...count(c), own: false }))] : [],
+    names: withText.length ? [...brands.map((b) => ({ ...naming(b), own: true })), ...competitors.map((c) => ({ ...naming(c), own: false }))] : [],
     thin: prompts.filter((p) => p.runs < MIN_RUNS).length,
   }
 }
@@ -190,17 +211,21 @@ const GOOGLE_COLS = {
   impressions: /^impressions$/i,
 }
 
-function readBing(files) {
-  const rows = read(files, BING_COLS)
-  // "12" and "0.12" both occur; one value over 1 means the column is in percent
-  const inPercent = rows.some((r) => r.share != null && !String(r.share).includes('%') && toNumber(r.share, r) > 1)
-  return rows
-    .map((r) => {
-      const share = toNumber(r.share, r)
-      const scale = inPercent && !String(r.share).includes('%') ? 100 : 1
-      return { query: r.query || null, page: r.page || null, date: r.date || null, intent: r.intent || null, topic: r.topic || null, citations: toNumber(r.citations, r), share: share == null ? null : share / scale }
-    })
-    .filter((r) => r.citations != null && (r.query || r.page))
+// "5.5%", "5.5" under a "(%)" header, and 0.055 all occur. Without a % anywhere, one
+// value over 1 means percent; with none, the values are taken as fractions.
+function readBing(files, flag) {
+  return files.flatMap((f) => {
+    const rows = read([f], flag, BING_COLS, ['citations', 'share'])
+    const bare = rows.filter((r) => r.share != null && !String(r.share).includes('%'))
+    const percent = /%/.test(rows[0]?.headers.share || '') || bare.some((r) => toNumber(r.share, r) > 1)
+    return rows
+      .map((r) => {
+        const share = toNumber(r.share, r)
+        const scale = percent && !String(r.share).includes('%') ? 100 : 1
+        return { query: r.query || null, page: r.page || null, date: r.date || null, intent: r.intent || null, topic: r.topic || null, citations: toNumber(r.citations, r), share: share == null ? null : share / scale, shareAssumed: share != null && !percent && bare.length > 0 }
+      })
+      .filter((r) => r.citations != null && (r.query || r.page))
+  })
 }
 
 // Sum by key within the rows of one shape. Exports of queries and of pages count
@@ -225,11 +250,14 @@ function shapes(rows) {
   return { queries: pick('query', 'page'), pages: pick('page', 'query'), both }
 }
 
+// What fell by 20% or more. Null when either period has no rows of this kind, so
+// "not compared" is never mistaken for "nothing lost" or "everything lost".
 const lost = (now, before, field) => {
+  if (!now.length || !before.length) return null
   const cur = new Map(now.map((r) => [r.key, r[field]]))
   return before
     .map((b) => ({ key: b.key, before: b[field], now: cur.get(b.key) || 0 }))
-    .filter((d) => d.before >= 10 && d.before - d.now >= d.before * 0.2)
+    .filter((d) => d.before >= MIN_LOST && d.before - d.now >= d.before * 0.2)
     .sort((a, b) => b.before - b.now - (a.before - a.now))
 }
 
@@ -244,11 +272,13 @@ function analyseBing(rows, previous) {
   const out = {
     queries: queries.map(({ query, citations, share, intent, topic }) => ({ query, citations, share, intent, topic })),
     pages: pages.map((p) => ({ page: p.key, citations: p.citations })),
+    compared: !!previous,
     lostQueries: null,
     lostPages: null,
+    shareAssumed: s.queries.some((r) => r.shareAssumed),
   }
   const withShare = queries.filter((q) => q.share != null)
-  out.lowShare = withShare.filter((q) => q.share < 0.1).slice(0, TOP).map(({ query, citations, share }) => ({ query, citations, share }))
+  out.lowShare = withShare.filter((q) => q.share < 0.1).map(({ query, citations, share }) => ({ query, citations, share }))
   out.hasShare = withShare.length > 0
   if (previous) {
     const b = shapes(previous)
@@ -258,8 +288,8 @@ function analyseBing(rows, previous) {
   return out
 }
 
-function readGoogle(files) {
-  return read(files, GOOGLE_COLS)
+function readGoogle(files, flag) {
+  return read(files, flag, GOOGLE_COLS, ['clicks', 'impressions'])
     .map((r) => ({ page: r.page || null, date: r.date || null, clicks: toNumber(r.clicks, r), impressions: toNumber(r.impressions, r) }))
     .filter((r) => r.page && r.impressions != null)
 }
@@ -270,6 +300,7 @@ function analyseGoogle(rows, previous) {
   return {
     hasClicks,
     pages: pages.map((p) => ({ page: p.key, impressions: p.impressions, clicks: hasClicks ? p.clicks : null })),
+    compared: !!previous,
     lostPages: previous ? lost(pages, sum(previous), 'impressions') : null,
   }
 }
@@ -277,21 +308,22 @@ function analyseGoogle(rows, previous) {
 // ---------------------------------------------------------------- report
 
 const pct = (x) => `${Math.round(x * 100)}%`
-const cell = (v, n = 90) => (v == null || v === '' ? '—' : String(v).replace(/\s+/g, ' ').replace(/\|/g, '\\|').slice(0, n))
 
-function report(r) {
+function report(r, TOP) {
   const L = [`# AI visibility: ${r.site}`, '', 'Each source counts something different, so there is no combined score.']
   const table = (head, rows) => L.push('', `| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((x) => `| ${x.join(' | ')} |`))
   if (r.answers) {
     const a = r.answers
     L.push('', '## Logged answers', '', `${a.answers} answers${a.dates.length ? `, ${a.dates.join(' to ')}` : ''}. "Cited" means a link to ${r.site}; "named" means the answer's text uses the brand name.`)
-    if (a.thin) L.push('', `**${a.thin} of ${a.prompts.length} prompt and engine pairs have under ${MIN_RUNS} runs.** AI answers change from run to run, so read those as anecdotes.`)
+    if (a.skipped) L.push('', `${a.skipped} row(s) skipped: no answer and no citations.`)
+    if (a.unreadCitations) L.push('', `**${a.unreadCitations} citation(s) weren't readable as web addresses**, so the counts below may be too low.`)
+    if (a.thin) L.push('', `**${a.thin} of ${a.prompts.length} prompt and engine pairs have under ${MIN_RUNS} runs.** AI answers change from run to run, so read these as anecdotes.`)
     table(['Engine', 'Answers citing the site', 'Prompts cited at least once', 'Answers naming the brand'], a.engines.map((e) => [cell(e.engine), `${e.cited} of ${e.answers}`, `${e.promptsCited} of ${e.prompts}`, e.named == null || !e.answersWithText ? '—' : `${e.named} of ${e.answersWithText}`]))
-    L.push('', '### By prompt', '', 'The range is where the true rate plausibly sits (95% interval) given that few runs.')
-    table(['Prompt', 'Engine', 'Cited', 'Range', 'Named', 'Cited instead or as well'], a.prompts.slice().sort((x, y) => x.cited / x.runs - y.cited / y.runs || x.prompt.localeCompare(y.prompt)).slice(0, TOP * 4).map((p) => [cell(p.prompt), cell(p.engine, 30), `${p.cited}/${p.runs}`, p.citedInterval.map(pct).join(' to '), p.named == null ? '—' : `${p.named}/${p.runsWithText}`, p.others.map((o) => `${o.host} ${o.answers}`).join(', ') || '—']))
+    L.push('', '### By prompt', '', 'The range is where the true rate plausibly sits (95% interval) given this many runs.')
+    table(['Prompt', 'Engine', 'Cited', 'Range', 'Named', 'Cited instead or as well'], a.prompts.slice().sort((x, y) => x.cited / x.runs - y.cited / y.runs || x.prompt.localeCompare(y.prompt)).slice(0, TOP * 4).map((p) => [cell(p.prompt), cell(p.engine, 30), `${p.cited}/${p.runs}`, p.citedInterval.map(pct).join(' to '), p.named == null ? '—' : `${p.named}/${p.runsWithText}`, p.others.map((o) => `${cell(o.host)} ${o.answers}`).join(', ') || '—']))
     if (a.domains.length) {
       L.push('', '### Most cited sites')
-      table(['Site', 'Answers citing it'], a.domains.slice(0, TOP).map((d) => [d.own ? `**${d.host}**` : d.host, `${d.answers} of ${a.answers}`]))
+      table(['Site', 'Answers citing it'], a.domains.slice(0, TOP).map((d) => [d.own ? `**${cell(d.host)}** (this site)` : cell(d.host), `${d.answers} of ${a.answers}`]))
     }
     if (a.ownPages.length) {
       L.push('', "### The site's cited pages")
@@ -299,42 +331,47 @@ function report(r) {
     }
     if (a.names.length) {
       L.push('', '### Names in the answers')
-      table(['Name', 'Answers naming it'], a.names.map((n) => [n.own ? `**${cell(n.name)}**` : cell(n.name), `${n.answers} of ${n.of}`]))
+      table(['Name', 'Answers naming it'], a.names.map((n) => [n.own ? `**${cell(n.name)}** (this site)` : cell(n.name), `${n.answers} of ${n.of}`]))
     }
     if (a.change) {
-      L.push('', '### Change since the earlier answers', '', `${a.change.compared} prompt and engine pairs are in both. ${a.change.changed.length ? 'These moved by more than chance is likely to explain:' : 'None moved by more than run-to-run chance could explain.'}`)
-      for (const c of a.change.changed) L.push(`- ${c.up ? 'Up' : 'Down'}: "${cell(c.prompt)}" on ${c.engine}, cited ${c.before} → ${c.now}`)
+      const verdict = !a.change.compared
+        ? 'No prompt and engine pair is in both files, so nothing was compared. Keep the wording of prompts and engine names the same.'
+        : `${a.change.compared} prompt and engine pairs are in both. ${a.change.changed.length ? 'These moved by more than run-to-run chance is likely to explain:' : 'None moved by more than run-to-run chance could explain.'}`
+      L.push('', '### Change since the earlier answers', '', verdict)
+      for (const c of a.change.changed) L.push(`- ${c.up ? 'Up' : 'Down'}: "${cell(c.prompt)}" on ${cell(c.engine, 30)}, cited ${c.before} → ${c.now}`)
     }
   }
-  const lostList = (title, list, unit) => {
-    if (!list) return
+  const lostList = (title, compared, list, unit) => {
+    if (!compared) return
     L.push('', `### ${title}`, '')
-    if (!list.length) L.push('Nothing lost 20% or more.')
-    for (const d of list.slice(0, TOP)) L.push(`- ${cell(d.key, 120)}: ${d.before} → ${d.now} ${unit}`)
+    if (!list) L.push('Not compared: only one of the two periods has this kind of row.')
+    else if (!list.length) L.push(`Nothing with ${MIN_LOST} or more ${unit} before lost 20% or more.`)
+    for (const d of (list || []).slice(0, TOP)) L.push(`- ${cell(d.key, 120)}: ${d.before} → ${d.now} ${unit}`)
   }
   if (r.bing) {
     const b = r.bing
     L.push('', '## Bing AI Performance (Copilot, Bing AI answers and partners)', '', 'Bing samples this data. Grounding queries are the searches the AI ran, not what people typed.')
     if (b.queries.length) table(['Grounding query', 'Citations', 'Citation share', 'Intent', 'Topic'], b.queries.slice(0, TOP).map((q) => [cell(q.query), q.citations, q.share == null ? '—' : pct(q.share), cell(q.intent, 30), cell(q.topic, 40)]))
+    if (b.shareAssumed) L.push('', 'The export gives citation share without a % sign and no value is over 1, so it was read as a fraction (0.05 is 5%). Check one against Bing.')
     if (b.pages.length) table(['Page', 'Citations'], b.pages.slice(0, TOP).map((p) => [cell(p.page, 120), p.citations]))
     if (b.hasShare) {
       L.push('', '### Cited, but with under 10% of the citations for the query', '')
       if (!b.lowShare.length) L.push('None.')
-      for (const q of b.lowShare) L.push(`- "${cell(q.query)}": ${q.citations} citations, ${pct(q.share)} share`)
+      for (const q of b.lowShare.slice(0, TOP)) L.push(`- "${cell(q.query)}": ${q.citations} citations, ${pct(q.share)} share`)
     }
-    lostList('Grounding queries that lost citations', b.lostQueries, 'citations')
-    lostList('Pages that lost citations', b.lostPages, 'citations')
+    lostList('Grounding queries that lost citations', b.compared, b.lostQueries, 'citations')
+    lostList('Pages that lost citations', b.compared, b.lostPages, 'citations')
   }
   if (r.google) {
     const g = r.google
     L.push('', '## Google generative AI report (AI Overviews and AI Mode)', '', "Google gives pages only: no queries and no position. The Gemini app isn't included.")
     table(['Page', 'Impressions', 'Clicks'], g.pages.slice(0, TOP).map((p) => [cell(p.page, 120), p.impressions, p.clicks ?? '—']))
-    lostList('Pages that lost AI impressions', g.lostPages, 'impressions')
+    lostList('Pages that lost AI impressions', g.compared, g.lostPages, 'impressions')
   }
   if (r.atRisk) {
     L.push('', '## Pages AI answers already use, with checker findings', '')
     if (!r.atRisk.length) L.push('No cited page has a P1 or P2 finding.')
-    for (const p of r.atRisk) L.push(`- ${p.page} (${p.seen.join(', ')}): ${p.findings.join(', ')}`)
+    for (const p of r.atRisk.slice(0, TOP)) L.push(`- ${cell(p.page, 120)} (${p.seen.join(', ')}): ${p.findings.join(', ')}`)
   }
   return L.join('\n') + '\n'
 }
@@ -342,10 +379,12 @@ function report(r) {
 // ---------------------------------------------------------------- main
 
 try {
+  if (!SITE || !SITE.includes('.')) throw new Error(`--site needs a host such as example.com, not "${opt('site')}".`)
+  const TOP = count('top', 25)
   const load = (name, reader) => {
     const files = all(name)
     if (!files.length) return null
-    const rows = reader(files)
+    const rows = reader(files, name)
     if (!rows.length) throw new Error(`No usable rows in --${name} ${files.join(', ')}. Check its column names (see --help).`)
     return rows
   }
@@ -363,23 +402,24 @@ try {
   if (google) result.google = analyseGoogle(google, load('previous-google', readGoogle))
 
   if (opt('checker')) {
-    // join by path, so a run against a local build still matches
-    const path = (k) => (k.startsWith('/') ? k : k.slice(k.indexOf('/') === -1 ? k.length : k.indexOf('/'))) || '/'
-    const byPath = new Map()
-    for (const f of JSON.parse(readFileSync(opt('checker'), 'utf8')).findings || []) {
+    // Join on host and path. A run against a local build or a preview is taken to be
+    // the site's main host.
+    const run = readJson(opt('checker'), 'checker')
+    const key = (u) => (isOwn(hostOf(u)) ? pageKey(u) : `${SITE}${pageKey(u).replace(/^[^/]*/, '')}`)
+    const findings = new Map()
+    for (const f of run.findings || []) {
       if (!f.url || f.sev === 'P3') continue
-      const k = path(pageKey(f.url))
-      byPath.set(k, new Set([...(byPath.get(k) || []), `${f.sev} ${f.id}`]))
+      findings.set(key(f.url), new Set([...(findings.get(key(f.url)) || []), `${f.sev} ${f.id}`]))
     }
     const seen = new Map()
-    const note = (page, text) => seen.set(path(page), { page, seen: [...(seen.get(path(page))?.seen || []), text] })
+    const note = (page, text) => seen.set(page, [...(seen.get(page) || []), text])
     for (const p of result.answers?.ownPages || []) note(p.page, `${p.answers} logged answers`)
     for (const p of result.bing?.pages || []) note(p.page, `${p.citations} Bing citations`)
     for (const p of result.google?.pages || []) note(p.page, `${p.impressions} Google AI impressions`)
-    result.atRisk = [...seen].filter(([k]) => byPath.has(k)).map(([k, v]) => ({ ...v, findings: [...byPath.get(k)] })).slice(0, TOP)
+    result.atRisk = [...seen].filter(([page]) => findings.has(page)).map(([page, s]) => ({ page, seen: s, findings: [...findings.get(page)] }))
   }
 
-  const md = report(result)
+  const md = report(result, TOP)
   if (opt('json')) writeFileSync(opt('json'), JSON.stringify(result, null, 2))
   if (opt('md')) writeFileSync(opt('md'), md)
   console.log(md)

@@ -128,7 +128,7 @@ node scripts/seo-check.mjs --url http://localhost:4173   # a local build
 node scripts/seo-check.mjs --url https://example.com --crawl 300   # also walk links: depth, orphans, inbound links, anchors, URL hygiene
 node scripts/seo-check.mjs --url http://localhost:4173 --baseline seo.json   # what regressed since an earlier run
 node scripts/seo-check.mjs --url https://new.example.com --redirects old-urls.csv   # after a migration
-node scripts/seo-check.mjs --url https://example.com --prompts prompts.txt   # which page answers each question
+node scripts/seo-check.mjs --url https://example.com --prompts prompts.txt   # the closest page to each question
 ```
 
 <p align="center">
@@ -200,8 +200,9 @@ answers don't look like a trend.
 
 `scripts/ai-logs.mjs --logs access.log` reads server logs (combined format or JSON, plain or `.gz`):
 pages AI crawlers and assistants fetched, the errors they got, and visits assistants sent. It can check
-crawlers against their operators' published IP ranges, and leaves IP addresses and query strings out
-of its report. Both scripts read files only and call no AI product or API.
+crawlers against their operators' published IP ranges. Its report leaves out IP addresses and query
+strings and hides path segments that look like emails or tokens; read it through before sharing it,
+since a URL can identify someone in ways it can't recognise. Both scripts read files only and call no AI product or API.
 
 ### Launch checklist
 

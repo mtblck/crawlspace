@@ -10,7 +10,8 @@ import { gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { aiLimits } from '../lib/snippets.mjs'
 import { matchPrompts, parsePrompts, terms } from '../lib/prompts.mjs'
-import { readTable, toNumber } from '../lib/table.mjs'
+import { parseRecords, pickColumns, toNumber, usesDecimalComma } from '../lib/table.mjs'
+import { cell } from '../lib/text.mjs'
 
 const S = join(dirname(fileURLToPath(import.meta.url)), '..')
 const node = (script, args) => new Promise((resolve) => execFile('node', [join(S, script), ...args], (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr })))
@@ -33,6 +34,8 @@ test('snippet controls: which engine each setting limits', () => {
 test('prompts: parsing, terms and the closest passage', () => {
   assert.deepEqual(parsePrompts('# a note\nHow do I trace a photo?\n\nHow do I trace a photo?\nbest svg tools\n'), ['How do I trace a photo?', 'best svg tools'])
   assert.deepEqual(parsePrompts('prompt,intent\n"free tool, no sign-up",tool\n'), ['free tool, no sign-up'])
+  assert.deepEqual(parsePrompts('id,prompt,stage\n1,"best, tool",x\n'), ['best, tool'], 'the prompt column can be anywhere')
+  assert.ok(terms('写真をSVGに変換する方法は？').length > 3, 'languages without spaces are split into words')
   assert.deepEqual(terms("What are the best tools for a baker's class?"), ['tool', 'baker', 'class'])
   const [hit, miss] = matchPrompts(
     ['How much does boat storage cost?', 'quantum llama grooming'],
@@ -45,23 +48,41 @@ test('prompts: parsing, terms and the closest passage', () => {
   assert.equal(hit.matches[0].passage.heading, 'What boat storage costs')
   assert.deepEqual(hit.missing, [])
   assert.deepEqual(miss.matches, [])
+  // an answer past the 300 characters shown still counts
+  const long = `${'Filler words here. '.repeat(25)}Winter storage costs ninety dollars.`
+  const [late] = matchPrompts(['winter storage costs'], [{ url: '/news', title: 'Winter news', passages: [{ heading: null, text: 'We had storage.' }] }, { url: '/long', title: 'Page', passages: [{ heading: null, text: long }] }])
+  assert.equal(late.matches[0].url, '/long')
+  assert.deepEqual(late.missing, [])
+  assert.equal(late.matches[0].passage.text.length, 300)
 })
 
 test('tables: separators, decimal commas and blanks', () => {
-  const { rows, decimalComma } = readTable('\uFEFFquery;citation_share\n"a;b";12,5%\n', { query: /^query$/, share: /^citation share$/ })
+  const { rows, decimalComma } = pickColumns(parseRecords('\uFEFFquery;citation_share\n"a;b";12,5%\n'), { query: /^query$/, share: /^citation share$/ }, ['share'])
   assert.equal(rows[0].query, 'a;b')
   assert.equal(toNumber(rows[0].share, { decimalComma }), 0.125)
   assert.equal(toNumber('1,234'), 1234)
   assert.equal(toNumber('1.234,5', { decimalComma: true }), 1234.5)
   assert.equal(toNumber('~'), null)
+  assert.equal(usesDecimalComma(['1000', '1.5%', '9.5'], ';'), false, 'the numbers outrank the separator')
+  assert.equal(usesDecimalComma(['1.000', '1,5%'], '\t'), true)
+  assert.equal(usesDecimalComma(['1,234', '40'], ','), false)
+})
+
+test('cell: page, log and answer text is inert in Markdown and a terminal', () => {
+  assert.equal(cell('a\u001b[31m b\n| <img src=x> ![x](https://evil.example)'), 'a \\[31m b \\| \\<img src=x\\> !\\[x\\](https://evil.example)')
+  assert.equal(cell('abcdef', 4), 'abc…')
+  assert.equal(cell(null), '—')
 })
 
 test('gsc.mjs reads a semicolon export with decimal commas', async () => {
   const dir = tmp()
   writeFileSync(join(dir, 'q.csv'), 'Top queries;Clicks;Impressions;CTR;Position\nsvg;15;1.000;1,5%;9,5\n')
   await node('gsc.mjs', ['--rows', join(dir, 'q.csv'), '--json', join(dir, 'o.json')])
-  const [u] = json(join(dir, 'o.json')).striking
-  assert.deepEqual([u.impressions, u.ctr, u.position], [1000, 0.015, 9.5])
+  const first = () => { const [u] = json(join(dir, 'o.json')).striking; return [u.impressions, u.ctr, u.position] }
+  assert.deepEqual(first(), [1000, 0.015, 9.5])
+  writeFileSync(join(dir, 'q.csv'), 'Top queries;Clicks;Impressions;CTR;Position\nsvg;15;1000;1.5%;9.5\n')
+  await node('gsc.mjs', ['--rows', join(dir, 'q.csv'), '--json', join(dir, 'o.json')])
+  assert.deepEqual(first(), [1000, 0.015, 9.5], 'semicolons with decimal points')
 })
 
 test('seo-check --prompts and the ai.* findings', async () => {
@@ -126,14 +147,43 @@ test('ai-visibility.mjs: logged answers', async () => {
   assert.equal(once.cited, 0)
   assert.ok(once.citedInterval[1] > 0.7, 'one run without a citation proves little')
   assert.deepEqual(a.change, { compared: 1, changed: [{ engine: 'ChatGPT', prompt: 'best svg tool', before: '0/10', now: '10/10', up: true }] })
-  assert.match(stdout, /read those as anecdotes/)
+  assert.match(stdout, /read these as anecdotes/)
+})
+
+test('ai-visibility.mjs: blank rows, citation formats, names and hosts', async () => {
+  const dir = tmp()
+  const f = (t) => (writeFileSync(join(dir, 'a.csv'), t), join(dir, 'a.csv'))
+  const go = async (site, text, ...more) => {
+    const r = await node('ai-visibility.mjs', ['--site', site, '--answers', f(text), '--json', join(dir, 'o.json'), ...more])
+    return { ...r, a: r.code ? null : json(join(dir, 'o.json')).answers }
+  }
+  const head = 'prompt,source,engine,date,answer,citations\n'
+  const { a, stdout } = await go('example.com', `${head}q,forum,X,,,\nq,forum,X,,,\nq,forum,X,,Yes,example.com/a\nq,forum,X,,Yes,[Example](https://example.com/b)\nq,forum,X,,No,\nq,forum,X,,Yes,see note\n`)
+  assert.deepEqual([a.answers, a.skipped, a.engines[0].cited, a.unreadCitations], [4, 2, 2, 2], 'unfilled rows are not uncited answers; the source column is not citations')
+  assert.match(stdout, /2 row\(s\) skipped/)
+  assert.equal((await go('münchen.de', `${head}q,,X,,a,https://www.münchen.de/x\n`)).a.engines[0].cited, 1)
+  const names = async (brand, answer) => (await go('example.com', `${head}q,,X,,${answer},\n`, '--brand', brand)).a.engines[0].named
+  assert.equal(await names('トヨタ', 'おすすめはトヨタです'), 1)
+  assert.equal(await names("L'Oréal", 'Try L\u2019Ore\u0301al today'), 1)
+  assert.equal(await names('C++', 'Use C++ here'), 1)
+  const none = await go('example.com', 'prompt,engine,answer\nq,X,hi\n')
+  assert.equal(none.code, 2)
+  assert.match(none.stderr, /needs a citations column/)
+  assert.equal((await go('https://', head)).code, 2)
+  assert.match((await go('example.com', `${head}q,,X,,a,\n`, '--top', 'abc')).stderr, /--top needs a whole number/)
+  writeFileSync(join(dir, 'bad.json'), '{"email": jane@example.com}')
+  const bad = await node('ai-visibility.mjs', ['--site', 'example.com', '--answers', join(dir, 'bad.json')])
+  assert.equal(bad.code, 2)
+  assert.doesNotMatch(bad.stderr, /jane/, 'errors never quote the file')
+  writeFileSync(join(dir, 'old.csv'), `${head}other,,X,,a,\n`)
+  assert.match((await go('example.com', `${head}q,,X,,a,\n`, '--previous-answers', join(dir, 'old.csv'))).stdout, /nothing was compared/)
 })
 
 test('ai-visibility.mjs: Bing and Google exports, losses and the checker join', async () => {
   const dir = tmp()
   const w = (n, t) => (writeFileSync(join(dir, n), t), join(dir, n))
   const out = join(dir, 'o.json')
-  const { code } = await node('ai-visibility.mjs', [
+  const { code, stdout } = await node('ai-visibility.mjs', [
     '--site', 'example.com',
     '--bing', w('q.csv', 'Grounding Query,Citations,Citation Share,Intent\nsvg converter,40,5.5,Commercial\nlaser file,20,60,Research\ntiny,1,0.5,Research\n'),
     '--bing', w('p.csv', 'Page,Citations\nhttps://example.com/tool,"1,050"\n'),
@@ -148,8 +198,23 @@ test('ai-visibility.mjs: Bing and Google exports, losses and the checker join', 
   assert.deepEqual(r.bing.pages, [{ page: 'example.com/tool', citations: 1050 }])
   assert.deepEqual(r.bing.lowShare.map((q) => q.query), ['svg converter', 'tiny'])
   assert.deepEqual(r.bing.lostQueries, [{ key: 'svg converter', before: 100, now: 40 }])
+  assert.equal(r.bing.lostPages, null)
+  assert.match(stdout, /Pages that lost citations\n\nNot compared/)
   assert.deepEqual(r.google.pages[0], { page: 'example.com/tool', impressions: 900, clicks: 3 })
   assert.deepEqual(r.atRisk.map((p) => [p.seen, p.findings]), [[['1050 Bing citations', '900 Google AI impressions'], ['P2 ai.nosnippet']]])
+
+  // pages only in the earlier period are not losses; % in the header; subdomains stay apart
+  await node('ai-visibility.mjs', [
+    '--site', 'example.com',
+    '--bing', w('h.csv', 'Grounding Query,Citations,Citation Share (%)\nx,40,0.8\n'),
+    '--previous-bing', join(dir, 'p.csv'),
+    '--google', w('g2.csv', 'Top pages,Impressions\nhttps://blog.example.com/,90\nhttps://example.com/,5\n'),
+    '--checker', w('live.json', JSON.stringify({ findings: [{ sev: 'P1', id: 'title.missing', url: 'https://www.example.com/' }] })),
+    '--json', out,
+  ])
+  const h = json(out)
+  assert.deepEqual([h.bing.lostPages, h.bing.queries[0].share], [null, 0.008])
+  assert.deepEqual(h.atRisk.map((p) => [p.page, p.seen]), [['example.com/', ['5 Google AI impressions']]])
 
   const bad = await node('ai-visibility.mjs', ['--site', 'example.com', '--bing', join(dir, 'g.csv')])
   assert.equal(bad.code, 2)
@@ -168,6 +233,9 @@ test('ai-logs.mjs: fetchers, errors, verified ranges, assistant visits', async (
     line('198.51.100.2', '/pricing?utm_source=chatgpt.com', 200, '-', chrome),
     line('198.51.100.2', '/app.js', 200, 'https://chatgpt.com/', chrome),
     line('198.51.100.3', '/guide', 200, 'https://www.google.com/', chrome),
+    line('198.51.100.2', '/moved', 301, 'https://chatgpt.com/', chrome),
+    line('192.0.2.6', '/moved', 301, '-', 'OAI-SearchBot/1.4'),
+    line('192.0.2.6', '/cached', 304, '-', 'OAI-SearchBot/1.4'),
     'not a log line',
   ].join('\n')))
   writeFileSync(join(dir, 'b.jsonl'), [
@@ -177,14 +245,16 @@ test('ai-logs.mjs: fetchers, errors, verified ranges, assistant visits', async (
   writeFileSync(join(dir, 'openai.json'), JSON.stringify({ prefixes: [{ ipv4Prefix: '192.0.2.0/24' }, { ipv6Prefix: '2001:db8::/32' }] }))
   writeFileSync(join(dir, 'seo.json'), JSON.stringify({ pages: ['/guide', '/pricing', '/blog/'].map((p) => ({ url: `https://example.com${p}`, inSitemap: true, status: 200 })) }))
   const out = join(dir, 'o.json')
-  const { code, stdout } = await node('ai-logs.mjs', ['--logs', join(dir, 'a.log.gz'), '--logs', join(dir, 'b.jsonl'), '--ranges', `OpenAI=${join(dir, 'openai.json')}`, '--checker', join(dir, 'seo.json'), '--json', out])
+  const { code, stdout } = await node('ai-logs.mjs', ['--logs', join(dir, 'a.log.gz'), '--logs', join(dir, 'b.jsonl'), '--ranges', `ChatGPT-User=${join(dir, 'openai.json')}`, '--checker', join(dir, 'seo.json'), '--json', out])
   assert.equal(code, 0)
   const r = json(out)
   assert.equal(r.unread, 1)
   assert.deepEqual(r.days, ['2026-12-24'])
   const bot = (n) => r.bots.find((b) => b.name === n)
-  assert.deepEqual([bot('ChatGPT-User').requests, bot('ChatGPT-User').verified, bot('ClaudeBot').verified], [2, 1, null])
-  assert.deepEqual(r.pages, [{ path: '/blog', requests: 1, by: { PerplexityBot: 1 } }, { path: '/guide', requests: 1, by: { 'ChatGPT-User': 1 } }], 'the faked ChatGPT-User and the training crawler are left out')
+  const checks = (n) => [bot(n).requests, bot(n).verified, bot(n).failed, bot(n).unchecked]
+  assert.deepEqual([checks('ChatGPT-User'), checks('OAI-SearchBot'), checks('ClaudeBot')], [[2, 1, 1, 0], [3, 0, 0, 3], [1, 0, 0, 1]])
+  assert.deepEqual([bot('OAI-SearchBot').ok, bot('OAI-SearchBot').redirect], [1, 1], '304 is a success')
+  assert.deepEqual(r.pages, [{ path: '/blog', requests: 1, by: { PerplexityBot: 1 } }, { path: '/cached', requests: 1, by: { 'OAI-SearchBot': 1 } }, { path: '/guide', requests: 1, by: { 'ChatGPT-User': 1 } }], 'the faked ChatGPT-User and the training crawler are left out')
   assert.deepEqual(r.errors, [{ path: '/old-guide', status: 404, requests: 1, bots: ['OAI-SearchBot'] }])
   assert.deepEqual(r.landings, [{ path: '/blog', assistant: 'Perplexity', requests: 1 }, { path: '/pricing', assistant: 'ChatGPT', requests: 1 }])
   assert.deepEqual(r.notFetched, ['/pricing'])
@@ -195,4 +265,44 @@ test('ai-logs.mjs: fetchers, errors, verified ranges, assistant visits', async (
   const missing = await node('ai-logs.mjs', ['--logs', join(dir, 'nope.gz')])
   assert.equal(missing.code, 2)
   assert.match(missing.stderr, /ENOENT/)
+})
+
+test('ai-logs.mjs: hostile and awkward lines', async () => {
+  const dir = tmp()
+  const bot = 'OAI-SearchBot/1.4'
+  const line = (prefix, path, status = 200, ua = bot, method = 'GET') => `${prefix} [24/Dec/2026:10:00:00 +0000] "${method} ${path} HTTP/1.1" ${status} 5 "-" "${ua}"`
+  writeFileSync(join(dir, 'r.json'), JSON.stringify({ prefixes: [{ ipv4Prefix: '192.0.2.0/24' }] }))
+  writeFileSync(join(dir, 'x.log'), [
+    line('example.com:443 192.0.2.5 - -', '/vhost'),
+    line('192.0.2.5, 203.0.113.1 - -', '/forwarded'),
+    line('192.0.2.5 - -', '/_next/static/chunks/a8f3k2m9q1w7e5r4t6y0.js'),
+    line('192.0.2.5 - -', '/reset/jane@example.com/tok_9f8e'),
+    line('192.0.2.5 - -', '/files/a8f3k2m9q1w7e5r4t6y0/how-to-build-a-2026-guide'),
+    line('192.0.2.5 - -', '/![x](https://evil.example/t.png)', 404),
+    line('192.0.2.5 - -', '/slow', 405, 'a [b '.repeat(6000), 'A-B').replace(/"$/, ''),
+    line('192.0.2.5 - -', '/huge', 200, 'x'.repeat(40000)),
+    // the visitor's own headers must not stand in for the log's fields
+    JSON.stringify({ ts: 1798106400.5, status: 200, request: { remote_ip: '203.0.113.6', uri: '/real', headers: { 'User-Agent': [bot], Clientip: ['192.0.2.9'], Path: ['/forged'], Timestamp: ['9'.repeat(400)] } } }),
+    JSON.stringify({ timestamp: '9'.repeat(400), path: '/far', status: 200, userAgent: 'ClaudeBot' }),
+  ].join('\n'))
+  const out = join(dir, 'o.json')
+  const started = Date.now()
+  const { code, stdout } = await node('ai-logs.mjs', ['--logs', join(dir, 'x.log'), '--ranges', `oai-searchbot=${join(dir, 'r.json')}`, '--json', out])
+  assert.equal(code, 0)
+  assert.ok(Date.now() - started < 5000, 'no line makes the parser crawl')
+  const r = json(out)
+  assert.equal(r.unread, 2)
+  const b = r.bots.find((x) => x.name === 'OAI-SearchBot')
+  assert.deepEqual([b.verified, b.failed, b.unchecked], [5, 1, 1])
+  assert.deepEqual(r.pages.map((p) => p.path).sort(), ['/files/[hidden]/how-to-build-a-2026-guide', '/forwarded', '/reset/[hidden]/[hidden]', '/vhost'])
+  assert.doesNotMatch(stdout, /jane|!\[x\]\(/)
+
+  writeFileSync(join(dir, 'none.json'), '{"prefixes":[]}')
+  const none = await node('ai-logs.mjs', ['--logs', join(dir, 'x.log'), '--ranges', `GPTBot=${join(dir, 'none.json')}`])
+  assert.equal(none.code, 2)
+  assert.match(none.stderr, /no IP prefixes/)
+  writeFileSync(join(dir, 'proxy.log'), line('10.0.0.1 - -', '/a'))
+  assert.match((await node('ai-logs.mjs', ['--logs', join(dir, 'proxy.log'), '--ranges', `OAI-SearchBot=${join(dir, 'r.json')}`])).stdout, /Every checked request failed/)
+  writeFileSync(join(dir, 'arr.json'), '[{"email":jane@example.com}]')
+  assert.doesNotMatch((await node('ai-logs.mjs', ['--logs', join(dir, 'arr.json')])).stderr, /jane/)
 })

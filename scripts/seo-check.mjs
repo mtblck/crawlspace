@@ -25,6 +25,8 @@ import { parseSocial, fetchImage, socialFindings } from './lib/social.mjs'
 import { nodes as ldNodes, commerceFindings, phones } from './lib/commerce.mjs'
 import { parseRedirectList, gradeRedirect } from './lib/redirects.mjs'
 import { baselinePaths, compareRuns, validBaseline } from './lib/drift.mjs'
+import { CRAWLERS } from './lib/crawlers.mjs'
+import { cell as safeCell } from './lib/text.mjs'
 import { aiLimits } from './lib/snippets.mjs'
 import { parsePrompts, matchPrompts } from './lib/prompts.mjs'
 import { templateGroups, spread, chrome, measureGroup, templateFindings } from './lib/templates.mjs'
@@ -197,11 +199,29 @@ function tags(html, name) {
   return out
 }
 
+// The HTML without these elements. A scan, not a regex: a page of unclosed tags
+// would make a lazy match take quadratic time.
+function without(html, names) {
+  for (const name of names) {
+    const open = new RegExp(`<${name}\\b`, 'gi')
+    const close = new RegExp(`</${name}\\s*>`, 'gi')
+    let out = ''
+    let at = 0
+    for (let m; (m = open.exec(html)); ) {
+      close.lastIndex = m.index
+      if (!close.exec(html)) break
+      out += `${html.slice(at, m.index)} `
+      at = open.lastIndex = close.lastIndex
+    }
+    html = out + html.slice(at)
+  }
+  return html
+}
+
 // The body as passages: each paragraph, list or table row with the heading above
 // it. Runs of short lines (list items, cells) join into one passage.
 function passagesOf(body) {
-  const lines = body
-    .replace(/<(nav|footer)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  const lines = without(body, ['nav', 'footer'])
     .replace(/<h[1-6]\b[^>]*>/gi, '\n\u0001')
     .replace(/<\/?(?:h[1-6]|p|div|section|article|main|header|aside|ul|ol|li|dl|dt|dd|table|tr|blockquote|figure|figcaption|pre|details|summary|form|br|hr)\b[^>]*>/gi, '\n')
     .split('\n')
@@ -367,21 +387,6 @@ function robotsAllows(robots, agent, path) {
   return { allowed: best ? best.allow : true, rule: best ? `${best.allow ? 'Allow' : 'Disallow'}: ${best.path}` : null, matched: groups.length ? groups[0].agents.join(', ') : 'none' }
 }
 
-// Search engines first, then AI search and assistant fetchers, then training-only
-// crawlers and control tokens. `kind` decides how a block is graded.
-const CRAWLERS = [
-  ['Googlebot', 'search'], ['Bingbot', 'search'], ['Applebot', 'search'], ['DuckDuckBot', 'search'], ['YandexBot', 'search'],
-  ['OAI-SearchBot', 'ai-search'], ['ChatGPT-User', 'ai-user'], ['Claude-SearchBot', 'ai-search'], ['Claude-User', 'ai-user'],
-  ['PerplexityBot', 'ai-search'], ['Perplexity-User', 'ai-user'], ['DuckAssistBot', 'ai-search'], ['MistralAI-User', 'ai-user'],
-  ['GPTBot', 'ai-training'], ['ClaudeBot', 'ai-training'], ['CCBot', 'ai-training'], ['Meta-ExternalAgent', 'ai-training'],
-  ['Bytespider', 'ai-training'], ['Amazonbot', 'ai-training'],
-  ['Google-Extended', 'control-token'], ['Applebot-Extended', 'control-token'],
-]
-
-// Fetchers whose operators say robots.txt may not apply to them, because a person
-// asked for the page (OpenAI's and Perplexity's crawler docs, read 2026-12-25).
-const IGNORES_ROBOTS = new Set(['ChatGPT-User', 'Perplexity-User'])
-
 // ---------------------------------------------------------------- sitemaps
 
 async function readSitemaps(urls, limit = 20) {
@@ -485,11 +490,11 @@ async function main() {
     add('P3', 'robots.missing', `No robots.txt (${robotsRes.status}). Crawlers treat that as "allow all"; add one with a Sitemap: line.`, robotsRes.url)
   }
 
-  const matrix = CRAWLERS.map(([agent, kind]) => ({ agent, kind, ...robotsAllows(robots, agent, '/') }))
+  const matrix = CRAWLERS.filter((c) => !c.logOnly).map((c) => ({ ...c, ...robotsAllows(robots, c.agent, '/') }))
   for (const c of matrix) {
     if (c.allowed) continue
     if (c.kind === 'search') add('P1', 'robots.blocks-search', `robots.txt blocks ${c.agent} from the home page (${c.rule}).`, robotsRes.url)
-    if (IGNORES_ROBOTS.has(c.agent)) add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}), but its operator says fetches a user asked for may ignore robots.txt, so this doesn't reliably keep it out. ${c.agent === 'ChatGPT-User' ? 'OAI-SearchBot' : 'PerplexityBot'} is the one that decides whether the site shows up in its search. Fine if intended.`, robotsRes.url)
+    if (c.ignoresRobots) add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}), but its operator says fetches a user asked for may ignore robots.txt, so this doesn't reliably keep it out. ${c.searchAgent} is the one that decides whether the site shows up in its search. Fine if intended.`, robotsRes.url)
     else if (c.kind === 'ai-search' || c.kind === 'ai-user') add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}): the site cannot be cited by that AI search product. Fine if intended.`, robotsRes.url)
   }
 
@@ -1188,13 +1193,12 @@ function report(r) {
     L.push('', `Agents: Content-Signal ${sig.length ? sig.map((s) => `\`${s.value}\` (${s.agents.join(', ')})`).join('; ') : 'none'} · Markdown version ${r.agents.markdown || (r.agents.markdownLink ? `linked (${r.agents.markdownLink})` : 'none')}${r.agents.probes.length ? ` · home page as ${r.agents.probes.map((p) => `${p.agent} ${p.challenged ? 'challenge' : p.status}`).join(', ')}` : ''} (not graded)`)
   }
   if (r.prompts) {
-    const cell = (v, n) => (v ? String(v).replace(/\|/g, '\\|').slice(0, n) : '—')
     const pct = (x) => `${Math.round(x * 100)}%`
     L.push('', '## Prompts', '', `The page closest to each prompt among the ${r.pages.length} checked, by the share of the prompt's words in its title and in its best passage. Word overlap, not meaning: read the passage before calling a prompt answered (not graded).`, '')
     L.push('| Prompt | Closest page | Title | Passage | Under heading | Words missing |', '| --- | --- | --- | --- | --- | --- |')
     for (const p of r.prompts) {
       const m = p.matches[0]
-      L.push(m ? `| ${cell(p.prompt, 90)} | ${m.url}${m.needsJavaScript ? ' (needs JavaScript)' : ''} | ${pct(m.titleShare)} | ${pct(m.passage.share)} | ${cell(m.passage.heading, 60)} | ${cell(p.missing.join(', '), 80)} |` : `| ${cell(p.prompt, 90)} | none | — | — | — | ${cell(p.missing.join(', '), 80)} |`)
+      L.push(m ? `| ${safeCell(p.prompt, 90)} | ${safeCell(m.url, 200)}${m.needsJavaScript ? ' (needs JavaScript)' : ''} | ${pct(m.titleShare)} | ${pct(m.passage.share)} | ${safeCell(m.passage.heading, 60)} | ${safeCell(p.missing.join(', '), 80)} |` : `| ${safeCell(p.prompt, 90)} | none | — | — | — | ${safeCell(p.missing.join(', '), 80)} |`)
     }
   }
   L.push('', '## Pages', '', '| URL | Status | Title | Words raw / rendered | Canonical | Schema |', '| --- | --- | --- | --- | --- | --- |')

@@ -29,7 +29,8 @@ costs and confirm it's intended:
 - **Search engines** (Googlebot, Bingbot, Applebot, DuckDuckBot): must be allowed.
   Bing's index also feeds several AI products.
 - **AI search and user-triggered fetchers** (OAI-SearchBot, ChatGPT-User,
-  Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, DuckAssistBot):
+  Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, DuckAssistBot,
+  MistralAI-User):
   blocking a search crawler removes the site from that product's answers and
   citations. `ChatGPT-User` and `Perplexity-User` fetch a page because a person
   asked, and their operators say robots.txt may not apply to them, so a block

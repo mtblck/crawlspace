@@ -20,7 +20,8 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
   an earlier period, and checker findings on pages AI answers already use. Logged answers show the range their
   number of runs supports. (#28)
 - `scripts/ai-logs.mjs` reads server logs for the pages AI crawlers and assistants fetched, the errors they got
-  and the visits assistants sent, with optional checks against operators' published IP ranges. (#28)
+  and the visits assistants sent, with optional checks against each crawler's published IP ranges. Its
+  report leaves out IP addresses and query strings and hides path segments that look like emails or tokens. (#28)
 - `seo-check.mjs --prompts FILE` shows the page and passage closest to each question people ask AI assistants,
   and the words that are missing. (#28)
 - New findings for pages that are indexed but kept out of AI answers: `ai.nosnippet` (P2, Google's AI Overviews
@@ -37,7 +38,7 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
 
 - `robots.blocks-ai-search` no longer says that blocking ChatGPT-User or Perplexity-User keeps a site from being
   cited: their operators say those fetchers may ignore robots.txt. (#28)
-- `gsc.mjs` reads semicolon-separated exports. (#28)
+- `gsc.mjs` reads semicolon-separated exports and works out decimal commas from the numbers. (#28)
 
 ## [2.1.0] - 2026-11-27
 

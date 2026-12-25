@@ -22,7 +22,7 @@
 // get impressions and have P1/P2 checker findings.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { parseCsv, separatorOf, toNumber } from './lib/table.mjs'
+import { parseRecords, pickColumns, toNumber } from './lib/table.mjs'
 
 const argv = process.argv.slice(2)
 const all = (n) => argv.flatMap((a, i) => (a === `--${n}` && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []))
@@ -52,28 +52,17 @@ const COLS = {
   ctr: /^(url )?ctr$|^click.?through rate$/i,
   position: /^(average |avg\.? )?position$/i,
 }
+
+const NUMERIC = ['clicks', 'impressions', 'ctr', 'position']
+
 export function readRows(text) {
-  let records
-  const t = text.trim()
-  let decimalComma = false
-  if (t.startsWith('[') || t.startsWith('{')) {
-    const j = JSON.parse(t)
-    records = Array.isArray(j) ? j : j.rows || []
-    // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
-    records = records.map((r) => (Array.isArray(r.keys) ? { query: r.keys[0], page: r.keys[1], ...r } : r))
-  } else {
-    decimalComma = separatorOf(text) === ';'
-    const [head, ...body] = parseCsv(text)
-    records = body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), r[i]])))
-  }
-  return records
-    .map((r) => {
-      const out = {}
-      for (const [k, v] of Object.entries(r)) {
-        const col = Object.keys(COLS).find((c) => COLS[c].test(k.trim()))
-        if (col && out[col] == null) out[col] = v
-      }
-      for (const c of ['clicks', 'impressions', 'ctr', 'position']) out[c] = toNumber(out[c], { decimalComma })
+  const { records, separator } = parseRecords(text)
+  // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
+  const named = records.map((r) => (Array.isArray(r.keys) ? { query: r.keys[0], page: r.keys[1], ...r } : r))
+  const { rows, decimalComma } = pickColumns({ records: named, separator }, COLS, NUMERIC)
+  return rows
+    .map((out) => {
+      for (const c of NUMERIC) out[c] = toNumber(out[c], { decimalComma })
       if (out.ctr == null && out.impressions) out.ctr = (out.clicks || 0) / out.impressions
       if (out.ctr > 1) out.ctr /= 100 // a percentage without the % sign
       return out

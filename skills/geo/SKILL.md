@@ -37,6 +37,9 @@ be a good answer. Take them from evidence, in this order: Bing's grounding queri
 and Search Console queries if the user has exports, the `keywords.md` map, People
 Also Ask, forum questions, support questions and sales objections in the repo.
 
+- **No personal or private details.** Prompts get typed into other companies'
+  products. Reword support and sales questions: no names, contact details, account
+  data, client facts or unreleased plans.
 - Write them the way people talk to an assistant: a full sentence with a situation
   and a constraint ("I run a two-person bakery, what's the cheapest way to…").
 - Cover the stages: learning about the problem, comparing options, "best X for Y",
@@ -92,16 +95,23 @@ sampled answers. Don't add the sources together: they count different things.
 
 ```
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-visibility.mjs" --site example.com \
-  --bing queries.csv --bing pages.csv --previous-bing earlier.csv \
+  --bing queries.csv --bing pages.csv \
+  --previous-bing earlier-queries.csv --previous-bing earlier-pages.csv \
   --google Pages.csv --checker seo.json --json ai.json --md ai.md
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-logs.mjs" --logs access.log.gz \
   --checker seo.json --json logs.json --md logs.md
 ```
 
-Both read files only. A user agent can be faked: for claims about one operator, pass
-its published IP list with `--ranges OpenAI=searchbot.json` (OpenAI, Anthropic,
-Perplexity and Google each link theirs from their crawler docs). Logs hold personal
-data, so read them where they are, don't copy them elsewhere, and don't quote IPs.
+Both read files only. A user agent can be faked: for claims about one crawler, pass
+its published IP list with `--ranges OAI-SearchBot=searchbot.json` (OpenAI, Anthropic,
+Perplexity and Google link theirs from their crawler docs; an operator can have one
+list per crawler). If every request fails the check, the log probably holds a proxy's
+addresses: run it without `--ranges`.
+
+Logs hold personal data. Read them where they are, don't copy them elsewhere, and
+never open raw lines when the report will do. The report drops IP addresses and query
+strings and hides path segments that look like emails or tokens, but it can't
+recognise every private URL: check its paths before putting any in `GEO.md`.
 
 **3b. Logged answers**
 
@@ -110,7 +120,8 @@ memory and personalisation off. Assistants almost never give the same list twice
 one answer is an anecdote and the order of names means nothing. Log every run,
 including the ones without a citation, in `answers.csv`:
 
-`prompt,engine,date,answer,citations` (citation URLs separated by ` | `)
+`prompt,engine,date,answer,citations` (citation URLs separated by ` | `, left empty
+when the answer cited nothing)
 
 Who asks: the user, by hand or with a tool they already have; or you, in a browser
 they've connected, with their go-ahead and within that product's terms; or an
@@ -119,7 +130,7 @@ chat, and say what a run will cost first). An API answer can differ from the app
 log it as its own engine ("OpenAI API"). Your own web search is one more retrieval
 system, not ChatGPT or Google; use it to read what's out there, and log it only under
 its own name. If nobody can collect answers now, give the user the file with the
-prompts filled in and carry on.
+prompts filled in and carry on (rows left blank are skipped, not counted as misses).
 
 ```
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-visibility.mjs" --site example.com \
