@@ -26,6 +26,7 @@ import { nodes as ldNodes, commerceFindings, phones } from './lib/commerce.mjs'
 import { parseRedirectList, gradeRedirect } from './lib/redirects.mjs'
 import { baselinePaths, compareRuns, validBaseline } from './lib/drift.mjs'
 import { CRAWLERS } from './lib/crawlers.mjs'
+import { parseWith } from './lib/cli.mjs'
 import { cell as safeCell } from './lib/text.mjs'
 import { aiLimits } from './lib/snippets.mjs'
 import { parsePrompts, matchPrompts } from './lib/prompts.mjs'
@@ -91,9 +92,9 @@ if (opt('redirects')) {
 let prompts = null
 if (opt('prompts')) {
   try {
-    prompts = parsePrompts(readFileSync(String(opt('prompts')), 'utf8'))
+    prompts = parseWith(parsePrompts, String(opt('prompts')), 'prompts', 'text, CSV or JSON')
   } catch (e) {
-    console.error(`Could not read --prompts ${opt('prompts')}: ${e.message}`)
+    console.error(e.message)
     process.exit(2)
   }
   if (!prompts.length) {
@@ -203,7 +204,7 @@ function tags(html, name) {
 // would make a lazy match take quadratic time.
 function without(html, names) {
   for (const name of names) {
-    const open = new RegExp(`<${name}\\b`, 'gi')
+    const open = new RegExp(`<${name}(?=[\\s/>])`, 'gi')
     const close = new RegExp(`</${name}\\s*>`, 'gi')
     let out = ''
     let at = 0
@@ -242,7 +243,7 @@ function passagesOf(body) {
       open.words += n
       continue
     }
-    open = { heading, text: text.slice(0, 2000), words: n, short: n < 15 }
+    open = { heading, text, words: n, short: n < 15 }
     out.push(open)
   }
   return out.map(({ heading, text }) => ({ heading, text }))

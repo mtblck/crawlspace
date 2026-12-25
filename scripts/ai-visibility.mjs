@@ -114,7 +114,7 @@ function citedUrls(value) {
   for (const t of tokens) {
     const u = /^https?:\/\//i.test(t) ? t : /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(\/\S*)?$/u.test(t) ? `https://${t}` : null
     if (u && hostOf(u)) urls.add(u)
-    else if (!/^(none|no|n\/a|[-—])$/i.test(t)) unread++
+    else if (!/^(none|no|n\/a|[-—]|\[?\d+[\].):]*)$/i.test(t)) unread++ // "[1]" only numbers a source
   }
   return { urls: [...urls], unread }
 }
@@ -402,13 +402,15 @@ try {
   if (google) result.google = analyseGoogle(google, load('previous-google', readGoogle))
 
   if (opt('checker')) {
-    // Join on host and path. A run against a local build or a preview is taken to be
-    // the site's main host.
+    // Join on host and path. A run against a local build or a preview stands for the
+    // site's main host; any other host (a parent domain, an old one) is left out.
     const run = readJson(opt('checker'), 'checker')
-    const key = (u) => (isOwn(hostOf(u)) ? pageKey(u) : `${SITE}${pageKey(u).replace(/^[^/]*/, '')}`)
+    const runHost = hostOf(run.url)
+    const stand = runHost && !isOwn(runHost) && !SITE.endsWith(`.${runHost}`)
+    const key = (u) => (isOwn(hostOf(u)) ? pageKey(u) : stand && hostOf(u) === runHost ? `${SITE}${pageKey(u).replace(/^[^/]*/, '')}` : null)
     const findings = new Map()
     for (const f of run.findings || []) {
-      if (!f.url || f.sev === 'P3') continue
+      if (!f.url || f.sev === 'P3' || !key(f.url)) continue
       findings.set(key(f.url), new Set([...(findings.get(key(f.url)) || []), `${f.sev} ${f.id}`]))
     }
     const seen = new Map()

@@ -175,6 +175,7 @@ function printable(path) {
       let plain = s
       try {
         plain = decodeURIComponent(s)
+        plain = decodeURIComponent(plain) // some are encoded twice
       } catch {}
       const out = s && (hide || plain.includes('@') || isToken(plain)) ? '[hidden]' : s
       if (PRIVATE_AFTER.test(plain)) hide = true
@@ -185,7 +186,8 @@ function printable(path) {
 
 const parse = (p) => {
   try {
-    return new URL(p, 'http://site.invalid')
+    // "//about" in a request line is a path, not a host
+    return new URL(p.startsWith('/') ? `http://site.invalid${p}` : p, 'http://site.invalid')
   } catch {
     return null
   }
@@ -256,7 +258,7 @@ async function main() {
         unread++
         continue
       }
-      const path = printable(url.pathname)
+      const path = url.pathname // cleaned on the way out, so two hidden URLs stay two pages
       const status = Number(e.status) || 0
       const redirect = status >= 300 && status < 400 && status !== 304
       const ua = String(e.ua).toLowerCase()
@@ -311,16 +313,16 @@ async function main() {
     days: [...days].sort().filter((_, i, a) => i === 0 || i === a.length - 1),
     checked: [...ranges.keys()],
     bots: [...bots.values()].map(({ pages, token, ...b }) => ({ ...b, pages: pages.size })).sort((a, b) => kinds[a.kind] - kinds[b.kind] || b.requests - a.requests),
-    pages: [...fetched].map(([path, m]) => ({ path, requests: [...m.values()].reduce((s, n) => s + n, 0), by: Object.fromEntries(sorted(m)) })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
-    errors: [...errors.values()].map((x) => ({ ...x, bots: [...x.bots].sort() })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
+    pages: [...fetched].map(([path, m]) => ({ path: printable(path), requests: [...m.values()].reduce((s, n) => s + n, 0), by: Object.fromEntries(sorted(m)) })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
+    errors: [...errors.values()].map((x) => ({ ...x, path: printable(x.path), bots: [...x.bots].sort() })).sort((a, b) => b.requests - a.requests || a.path.localeCompare(b.path)),
     visits: sorted(visits).map(([assistant, requests]) => ({ assistant, requests })),
-    landings: sorted(landings).map(([k, requests]) => ({ path: k.split('\u0000')[0], assistant: k.split('\u0000')[1], requests })),
+    landings: sorted(landings).map(([k, requests]) => ({ path: printable(k.split('\u0000')[0]), assistant: k.split('\u0000')[1], requests })),
     notFetched: null,
   }
   if (checker) {
     const strip = (p) => p.replace(/(.)\/$/, '$1')
-    const seen = new Set(result.pages.map((p) => strip(p.path)))
-    result.notFetched = (checker.pages || []).filter((p) => p.inSitemap && p.status === 200).map((p) => printable(new URL(p.finalUrl || p.url).pathname)).filter((p) => !seen.has(strip(p)))
+    const seen = new Set([...fetched.keys()].map(strip))
+    result.notFetched = (checker.pages || []).filter((p) => p.inSitemap && p.status === 200).map((p) => new URL(p.finalUrl || p.url).pathname).filter((p) => !seen.has(strip(p))).map(printable)
   }
 
   const md = report(result, top)

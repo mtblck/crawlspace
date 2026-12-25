@@ -34,6 +34,8 @@ test('snippet controls: which engine each setting limits', () => {
 test('prompts: parsing, terms and the closest passage', () => {
   assert.deepEqual(parsePrompts('# a note\nHow do I trace a photo?\n\nHow do I trace a photo?\nbest svg tools\n'), ['How do I trace a photo?', 'best svg tools'])
   assert.deepEqual(parsePrompts('prompt,intent\n"free tool, no sign-up",tool\n'), ['free tool, no sign-up'])
+  assert.deepEqual(parsePrompts('[asked twice] how much?\nother'), ['[asked twice] how much?', 'other'])
+  assert.deepEqual(parsePrompts('["a b", "c d"]'), ['a b', 'c d'])
   assert.deepEqual(parsePrompts('id,prompt,stage\n1,"best, tool",x\n'), ['best, tool'], 'the prompt column can be anywhere')
   assert.ok(terms('写真をSVGに変換する方法は？').length > 3, 'languages without spaces are split into words')
   assert.deepEqual(terms("What are the best tools for a baker's class?"), ['tool', 'baker', 'class'])
@@ -92,7 +94,7 @@ test('seo-check --prompts and the ai.* findings', async () => {
     const path = new URL(req.url, 'http://x').pathname
     const pages = {
       '/': doc('Harbor home page', '', ''),
-      '/plans': doc('Harbor plans and pricing', '<meta name="robots" content="max-snippet:0">', '<h2>Can I get a refund?</h2><p>Yes, within 30 days.</p>'),
+      '/plans': doc('Harbor plans and pricing', '<meta name="robots" content="max-snippet:0">', '<nav-menu>Menu</nav-menu><h2>Can I get a refund?</h2><p>Yes, within 30 days.</p><footer><nav>x</nav></footer>'),
       '/hidden': doc('Hidden from Copilot', '<meta name="bingbot" content="noarchive">', ''),
       '/private': doc('Private refund refund page', '<meta name="robots" content="noindex, nosnippet">', '<p>refund harbor</p>'),
     }
@@ -158,7 +160,7 @@ test('ai-visibility.mjs: blank rows, citation formats, names and hosts', async (
     return { ...r, a: r.code ? null : json(join(dir, 'o.json')).answers }
   }
   const head = 'prompt,source,engine,date,answer,citations\n'
-  const { a, stdout } = await go('example.com', `${head}q,forum,X,,,\nq,forum,X,,,\nq,forum,X,,Yes,example.com/a\nq,forum,X,,Yes,[Example](https://example.com/b)\nq,forum,X,,No,\nq,forum,X,,Yes,see note\n`)
+  const { a, stdout } = await go('example.com', `${head}q,forum,X,,,\nq,forum,X,,,\nq,forum,X,,Yes,example.com/a\nq,forum,X,,Yes,[Example](https://example.com/b)\nq,forum,X,,No,[1]\nq,forum,X,,Yes,see note\n`)
   assert.deepEqual([a.answers, a.skipped, a.engines[0].cited, a.unreadCitations], [4, 2, 2, 2], 'unfilled rows are not uncited answers; the source column is not citations')
   assert.match(stdout, /2 row\(s\) skipped/)
   assert.equal((await go('münchen.de', `${head}q,,X,,a,https://www.münchen.de/x\n`)).a.engines[0].cited, 1)
@@ -189,7 +191,7 @@ test('ai-visibility.mjs: Bing and Google exports, losses and the checker join', 
     '--bing', w('p.csv', 'Page,Citations\nhttps://example.com/tool,"1,050"\n'),
     '--previous-bing', w('pq.csv', 'Grounding Query,Citations\nsvg converter,100\nlaser file,21\n'),
     '--google', w('g.csv', 'Top pages,Clicks,Impressions,CTR\nhttps://example.com/tool/,3,900,0.33%\nhttps://example.com/blog,0,50,0%\n'),
-    '--checker', w('seo.json', JSON.stringify({ findings: [{ sev: 'P2', id: 'ai.nosnippet', url: 'http://localhost:4173/tool' }, { sev: 'P3', id: 'x', url: 'http://localhost:4173/blog' }] })),
+    '--checker', w('seo.json', JSON.stringify({ url: 'http://localhost:4173/', findings: [{ sev: 'P2', id: 'ai.nosnippet', url: 'http://localhost:4173/tool' }, { sev: 'P1', id: 'redirect.missing', url: 'https://old.example/blog' }, { sev: 'P3', id: 'x', url: 'http://localhost:4173/blog' }] })),
     '--json', out,
   ])
   assert.equal(code, 0)
@@ -209,7 +211,7 @@ test('ai-visibility.mjs: Bing and Google exports, losses and the checker join', 
     '--bing', w('h.csv', 'Grounding Query,Citations,Citation Share (%)\nx,40,0.8\n'),
     '--previous-bing', join(dir, 'p.csv'),
     '--google', w('g2.csv', 'Top pages,Impressions\nhttps://blog.example.com/,90\nhttps://example.com/,5\n'),
-    '--checker', w('live.json', JSON.stringify({ findings: [{ sev: 'P1', id: 'title.missing', url: 'https://www.example.com/' }] })),
+    '--checker', w('live.json', JSON.stringify({ url: 'https://www.example.com/', findings: [{ sev: 'P1', id: 'title.missing', url: 'https://www.example.com/' }] })),
     '--json', out,
   ])
   const h = json(out)
@@ -278,6 +280,8 @@ test('ai-logs.mjs: hostile and awkward lines', async () => {
     line('192.0.2.5 - -', '/_next/static/chunks/a8f3k2m9q1w7e5r4t6y0.js'),
     line('192.0.2.5 - -', '/reset/jane@example.com/tok_9f8e'),
     line('192.0.2.5 - -', '/files/a8f3k2m9q1w7e5r4t6y0/how-to-build-a-2026-guide'),
+    line('192.0.2.5 - -', '/files/b9f3k2m9q1w7e5r4t6y0/how-to-build-a-2026-guide'),
+    line('192.0.2.5 - -', '//double'),
     line('192.0.2.5 - -', '/![x](https://evil.example/t.png)', 404),
     line('192.0.2.5 - -', '/slow', 405, 'a [b '.repeat(6000), 'A-B').replace(/"$/, ''),
     line('192.0.2.5 - -', '/huge', 200, 'x'.repeat(40000)),
@@ -293,8 +297,8 @@ test('ai-logs.mjs: hostile and awkward lines', async () => {
   const r = json(out)
   assert.equal(r.unread, 2)
   const b = r.bots.find((x) => x.name === 'OAI-SearchBot')
-  assert.deepEqual([b.verified, b.failed, b.unchecked], [5, 1, 1])
-  assert.deepEqual(r.pages.map((p) => p.path).sort(), ['/files/[hidden]/how-to-build-a-2026-guide', '/forwarded', '/reset/[hidden]/[hidden]', '/vhost'])
+  assert.deepEqual([b.verified, b.failed, b.unchecked], [7, 1, 1])
+  assert.deepEqual(r.pages.map((p) => p.path).sort(), ['//double', '/files/[hidden]/how-to-build-a-2026-guide', '/files/[hidden]/how-to-build-a-2026-guide', '/forwarded', '/reset/[hidden]/[hidden]', '/vhost'])
   assert.doesNotMatch(stdout, /jane|!\[x\]\(/)
 
   writeFileSync(join(dir, 'none.json'), '{"prefixes":[]}')

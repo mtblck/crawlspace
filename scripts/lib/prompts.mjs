@@ -25,14 +25,25 @@ export function terms(s) {
   return [...new Set(words.filter((w) => !STOP.has(w)).map((w) => w.replace(/'s?$/, '')).map((w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w)))]
 }
 
+const isJson = (t) => {
+  try {
+    return /^[[{]/.test(t) && !!JSON.parse(t)
+  } catch {
+    return false // a plain list can start with a bracket
+  }
+}
+
 const PROMPT = /^(prompt|question|query)$/i
+
+const promptsIn = ({ records, separator }) =>
+  records.every((r) => typeof r === 'string') ? records : pickColumns({ records, separator }, { prompt: PROMPT }).rows.map((r) => r.prompt)
 
 // One prompt per line, or a CSV / JSON with a "prompt" column. # starts a comment.
 export function parsePrompts(text) {
   const t = text.replace(/^\uFEFF/, '').trim()
   const header = parseCsv(t.split(/\r?\n/, 1)[0])[0] || []
-  const table = /^[[{]/.test(t) || header.some((h) => PROMPT.test(h.trim()))
-  const list = table ? pickColumns(parseRecords(t), { prompt: PROMPT }).rows.map((r) => r.prompt) : t.split(/\r?\n/).filter((l) => !/^\s*#/.test(l))
+  const table = isJson(t) || header.some((h) => PROMPT.test(h.trim()))
+  const list = table ? promptsIn(parseRecords(t)) : t.split(/\r?\n/).filter((l) => !/^\s*#/.test(l))
   return [...new Set(list.map((l) => String(l ?? '').trim()).filter(Boolean))]
 }
 
@@ -47,10 +58,14 @@ export function matchPrompts(prompts, pages, top = 3) {
     const want = terms(prompt)
     const scored = index
       .map((p) => {
-        let best = { share: 0, terms: new Set() }
+        // the passage that adds most to the title, so a heading repeating the
+        // title doesn't hide the passage with the answer
+        let best = { share: 0, adds: 0, terms: new Set() }
+        const rest = want.filter((w) => !p.titleTerms.has(w))
         for (const x of p.passages) {
           const s = share(want, x.terms)
-          if (s > best.share) best = { share: s, heading: x.heading, text: x.text, terms: x.terms }
+          const adds = share(rest, x.terms)
+          if (adds > best.adds || (adds === best.adds && s > best.share)) best = { share: s, adds, heading: x.heading, text: x.text, terms: x.terms }
         }
         // title and passage together: a page whose title only repeats the brand
         // name shouldn't beat the one that has the answer

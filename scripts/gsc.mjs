@@ -21,7 +21,9 @@
 // whether position, impressions or CTR explains it; with --checker, pages that
 // get impressions and have P1/P2 checker findings.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { parseWith, readJson } from './lib/cli.mjs'
+import { cell } from './lib/text.mjs'
 import { parseRecords, pickColumns, toNumber } from './lib/table.mjs'
 
 const argv = process.argv.slice(2)
@@ -58,7 +60,7 @@ const NUMERIC = ['clicks', 'impressions', 'ctr', 'position']
 export function readRows(text) {
   const { records, separator } = parseRecords(text)
   // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
-  const named = records.map((r) => (Array.isArray(r.keys) ? { query: r.keys[0], page: r.keys[1], ...r } : r))
+  const named = records.map(({ keys, ...r }) => (Array.isArray(keys) ? { query: keys[0], page: keys[1], ...r } : { ...r, ...(keys == null ? {} : { keys }) }))
   const { rows, decimalComma } = pickColumns({ records: named, separator }, COLS, NUMERIC)
   return rows
     .map((out) => {
@@ -204,7 +206,6 @@ export function analyse(rows, { previous = null, checker = null, min = 50, top =
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 const pos = (x) => (x == null ? '—' : x.toFixed(1))
-const cell = (v) => (v == null || v === '' ? '—' : String(v).replace(/\|/g, '\\|').slice(0, 80))
 const what = (u) => [u.query && `"${cell(u.query)}"`, u.page && cell(keyOf(u.page))].filter(Boolean).join(' on ')
 
 export function report(r) {
@@ -248,15 +249,15 @@ export function report(r) {
 
 // ---------------------------------------------------------------- main
 
-const load = (files) => files.flatMap((f) => readRows(readFileSync(f, 'utf8')))
+const load = (name) => all(name).flatMap((f) => parseWith(readRows, f, name, 'CSV or JSON'))
 try {
-  const rows = load(all('rows'))
+  const rows = load('rows')
   if (!rows.length) {
     console.error('No rows with impressions and a query or page column were found. Check the column names (see --help).')
     process.exit(2)
   }
-  const previous = all('previous').length ? load(all('previous')) : null
-  const checker = opt('checker') ? JSON.parse(readFileSync(opt('checker'), 'utf8')) : null
+  const previous = all('previous').length ? load('previous') : null
+  const checker = opt('checker') ? readJson(opt('checker'), 'checker') : null
   const result = analyse(rows, { previous, checker, min: MIN, top: TOP })
   const md = report(result)
   if (opt('json')) writeFileSync(opt('json'), JSON.stringify(result, null, 2))
