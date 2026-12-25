@@ -128,9 +128,11 @@ as desktop.
 
 ## 7. AI search
 
-Hand anything deeper to the `ai-search` skill. Here: the crawler-access table from
+Hand access questions to the `ai-search` skill, and whether AI answers cite the site to
+the `geo` skill. Here: the crawler-access table from
 the checker (are search engines allowed; are AI search crawlers allowed or blocked
-on purpose), whether main content is in the served HTML, and whether the site
+on purpose), pages indexed but kept out of AI answers (`ai.nosnippet`,
+`ai.copilot-noarchive`, `ai.copilot-nocache`), whether main content is in the served HTML, and whether the site
 states plainly who it is and what it does on the home and about pages.
 
 ## By site type
@@ -230,7 +232,10 @@ report's "What wasn't checked" with the link to do each.
   products and portfolios.
 - **Bing Webmaster Tools:** site added (it can import from Search Console),
   sitemap submitted. Bing's index feeds DuckDuckGo, Yahoo, Copilot and several AI
-  search products. bing.com/webmasters
+  search products. Its AI Performance report shows which pages and queries Copilot
+  cites. bing.com/webmasters
+- **Search generative AI control** (Search Console → Settings): set to include the site
+  in AI Overviews and AI Mode, unless the owner chose otherwise. Including is the default.
 - **IndexNow:** optional; pings Bing, Yandex, Seznam and Naver when pages change
   (not Google). A key file at the root and a request on deploy; Vercel and
   Cloudflare have integrations. Worth it for sites that publish often.

@@ -4,7 +4,7 @@
 //   node seo-check.mjs --url https://example.com [--max 25] [--pages /a,/b]
 //                      [--render auto|on|off] [--json out.json] [--md out.md]
 //                      [--redirects old-urls.txt]
-//                      [--baseline earlier.json]
+//                      [--baseline earlier.json] [--prompts prompts.txt]
 //
 // Fetches robots.txt, the sitemap(s) and a sample of pages from one site (live,
 // a preview deploy or a local build on http://localhost), checks crawl and index
@@ -25,6 +25,8 @@ import { parseSocial, fetchImage, socialFindings } from './lib/social.mjs'
 import { nodes as ldNodes, commerceFindings, phones } from './lib/commerce.mjs'
 import { parseRedirectList, gradeRedirect } from './lib/redirects.mjs'
 import { baselinePaths, compareRuns, validBaseline } from './lib/drift.mjs'
+import { aiLimits } from './lib/snippets.mjs'
+import { parsePrompts, matchPrompts } from './lib/prompts.mjs'
 import { templateGroups, spread, chrome, measureGroup, templateFindings } from './lib/templates.mjs'
 
 const VERSION = '2.1.0'
@@ -56,6 +58,8 @@ if (argv.includes('--help') || argv.includes('-h') || !opt('url')) {
                     to a live, indexable page
   --baseline FILE   an earlier --json run of the same site (live, preview or local):
                     re-checks its pages and grades what regressed as drift.* findings
+  --prompts FILE    questions people ask AI assistants, one per line (or a CSV with a
+                    prompt column): shows the page and passage closest to each
   --ua STRING       user agent (default identifies seo-check)
   --timeout MS      per request (default 15000)
   --delay MS        between requests (default 150)`)
@@ -79,6 +83,19 @@ if (opt('redirects')) {
   }
   if (!redirectList.length) {
     console.error(`--redirects ${opt('redirects')} has no URLs or paths in it.`)
+    process.exit(2)
+  }
+}
+let prompts = null
+if (opt('prompts')) {
+  try {
+    prompts = parsePrompts(readFileSync(String(opt('prompts')), 'utf8'))
+  } catch (e) {
+    console.error(`Could not read --prompts ${opt('prompts')}: ${e.message}`)
+    process.exit(2)
+  }
+  if (!prompts.length) {
+    console.error(`--prompts ${opt('prompts')} has no prompts in it.`)
     process.exit(2)
   }
 }
@@ -180,6 +197,37 @@ function tags(html, name) {
   return out
 }
 
+// The body as passages: each paragraph, list or table row with the heading above
+// it. Runs of short lines (list items, cells) join into one passage.
+function passagesOf(body) {
+  const lines = body
+    .replace(/<(nav|footer)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<h[1-6]\b[^>]*>/gi, '\n\u0001')
+    .replace(/<\/?(?:h[1-6]|p|div|section|article|main|header|aside|ul|ol|li|dl|dt|dd|table|tr|blockquote|figure|figcaption|pre|details|summary|form|br|hr)\b[^>]*>/gi, '\n')
+    .split('\n')
+  const out = []
+  let heading = null
+  let open = null
+  for (const line of lines) {
+    const text = squash(line.replace('\u0001', ''))
+    if (!text) continue
+    if (line.includes('\u0001')) {
+      heading = text.slice(0, 200)
+      open = null
+      continue
+    }
+    const n = text.split(' ').length
+    if (open && open.short && n < 15 && open.words + n <= 80) {
+      open.text += ` ${text}`
+      open.words += n
+      continue
+    }
+    open = { heading, text: text.slice(0, 2000), words: n, short: n < 15 }
+    out.push(open)
+  }
+  return out.map(({ heading, text }) => ({ heading, text }))
+}
+
 function extract(html, pageUrl) {
   const jsonld = []
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
@@ -243,6 +291,7 @@ function extract(html, pageUrl) {
     titleCount: (clean.match(/<title\b/gi) || []).length,
     description: meta('description'),
     robots: [meta('robots'), meta('googlebot')].filter(Boolean).join(', ') || null,
+    robotsMetas: metas.map((a) => ({ name: (a.name || '').toLowerCase(), content: a.content || '' })).filter((m) => ['robots', 'googlebot', 'bingbot'].includes(m.name)),
     canonicals: rel('canonical').map((a) => a.href || ''),
     hreflang: rel('alternate').filter((a) => a.hreflang).map((a) => ({ lang: a.hreflang, href: abs(a.href || '') })),
     lang: htmlTag.lang || null,
@@ -253,6 +302,7 @@ function extract(html, pageUrl) {
     h1: headings.filter((h) => h.level === 1).map((h) => h.text),
     words: text ? text.split(' ').length : 0,
     text: text.slice(0, 100000),
+    passages: prompts ? passagesOf(body) : [],
     links,
     images,
     jsonld,
@@ -327,6 +377,10 @@ const CRAWLERS = [
   ['Bytespider', 'ai-training'], ['Amazonbot', 'ai-training'],
   ['Google-Extended', 'control-token'], ['Applebot-Extended', 'control-token'],
 ]
+
+// Fetchers whose operators say robots.txt may not apply to them, because a person
+// asked for the page (OpenAI's and Perplexity's crawler docs, read 2026-12-25).
+const IGNORES_ROBOTS = new Set(['ChatGPT-User', 'Perplexity-User'])
 
 // ---------------------------------------------------------------- sitemaps
 
@@ -435,7 +489,8 @@ async function main() {
   for (const c of matrix) {
     if (c.allowed) continue
     if (c.kind === 'search') add('P1', 'robots.blocks-search', `robots.txt blocks ${c.agent} from the home page (${c.rule}).`, robotsRes.url)
-    if (c.kind === 'ai-search' || c.kind === 'ai-user') add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}): the site cannot be cited by that AI search product. Fine if intended.`, robotsRes.url)
+    if (IGNORES_ROBOTS.has(c.agent)) add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}), but its operator says fetches a user asked for may ignore robots.txt, so this doesn't reliably keep it out. ${c.agent === 'ChatGPT-User' ? 'OAI-SearchBot' : 'PerplexityBot'} is the one that decides whether the site shows up in its search. Fine if intended.`, robotsRes.url)
+    else if (c.kind === 'ai-search' || c.kind === 'ai-user') add('P3', 'robots.blocks-ai-search', `robots.txt blocks ${c.agent} (${c.rule}): the site cannot be cited by that AI search product. Fine if intended.`, robotsRes.url)
   }
 
   // sitemaps
@@ -615,6 +670,12 @@ async function main() {
       continue
     }
     if (r && !isNoindex(d.robots) && isNoindex(r.robots)) add('P2', 'render.noindex', 'Raw HTML is indexable but JavaScript adds noindex: Google may index the shell before it renders.', p.url)
+
+    // indexed, but kept out of AI answers
+    p.aiLimits = aiLimits([...d.robotsMetas, ...(r?.robotsMetas || [])], p.xRobots)
+    if (p.aiLimits.google) add('P2', 'ai.nosnippet', `${p.aiLimits.google} lets Google index the page but stops its text being used in AI Overviews and AI Mode, and removes its search snippet. Fine if intended.`, p.url)
+    if (p.aiLimits.bing === 'noarchive') add('P3', 'ai.copilot-noarchive', 'noarchive keeps the page out of Copilot and Bing AI answers (it still ranks in Bing). Fine if intended.', p.url)
+    if (p.aiLimits.bing === 'nocache') add('P3', 'ai.copilot-nocache', 'nocache limits Copilot and Bing AI answers to the page\'s URL, title and snippet. Fine if intended.', p.url)
 
     const title = d.title || r?.title
     if (!title) add('P1', 'title.missing', 'No <title>.', p.url)
@@ -826,6 +887,17 @@ async function main() {
     if (redirectList.length > 2000) redirects.capped = 2000
   }
 
+  // prompts: the page and passage closest to each question. Raw HTML first, since
+  // AI crawlers don't run JavaScript; a page whose text needs it is marked.
+  let promptMatches = null
+  if (prompts) {
+    const readable = results.filter((p) => p.status === 200 && p.raw && !isNoindex([p.raw.robots, p.rendered?.robots, p.xRobots].filter(Boolean).join(', ')))
+    const view = (p, d) => ({ url: p.finalUrl, title: d.title || '', passages: d.passages })
+    const needsJs = new Set(readable.filter((p) => p.rendered && p.raw.words < 50 && p.rendered.words >= 150).map((p) => p.finalUrl))
+    const unique = [...new Map(readable.map((p) => [p.finalUrl, view(p, needsJs.has(p.finalUrl) ? p.rendered : p.raw)])).values()]
+    promptMatches = matchPrompts(prompts, unique).map((m) => ({ ...m, matches: m.matches.map((x) => ({ ...x, needsJavaScript: needsJs.has(x.url) })) }))
+  }
+
   const pagesOut = results.map((p) => ({
     url: p.url,
     finalUrl: p.finalUrl,
@@ -843,6 +915,7 @@ async function main() {
     wordsRendered: p.rendered?.words ?? null,
     schemaTypes: p.schemaTypes || [],
     social: p.social || null,
+    aiLimits: p.aiLimits || null,
     hreflang: (p.raw?.hreflang.length ? p.raw.hreflang : p.rendered?.hreflang) || [],
     renderError: p.renderError,
   }))
@@ -886,6 +959,7 @@ async function main() {
     images: imageStats,
     templates: templates.map(({ urls, ...t }) => t),
     redirects,
+    prompts: promptMatches,
     linksUnreachable: unreachable,
     crawl: graph,
     drift,
@@ -1112,6 +1186,16 @@ function report(r) {
   if (r.agents) {
     const sig = r.robots.contentSignals || []
     L.push('', `Agents: Content-Signal ${sig.length ? sig.map((s) => `\`${s.value}\` (${s.agents.join(', ')})`).join('; ') : 'none'} · Markdown version ${r.agents.markdown || (r.agents.markdownLink ? `linked (${r.agents.markdownLink})` : 'none')}${r.agents.probes.length ? ` · home page as ${r.agents.probes.map((p) => `${p.agent} ${p.challenged ? 'challenge' : p.status}`).join(', ')}` : ''} (not graded)`)
+  }
+  if (r.prompts) {
+    const cell = (v, n) => (v ? String(v).replace(/\|/g, '\\|').slice(0, n) : '—')
+    const pct = (x) => `${Math.round(x * 100)}%`
+    L.push('', '## Prompts', '', `The page closest to each prompt among the ${r.pages.length} checked, by the share of the prompt's words in its title and in its best passage. Word overlap, not meaning: read the passage before calling a prompt answered (not graded).`, '')
+    L.push('| Prompt | Closest page | Title | Passage | Under heading | Words missing |', '| --- | --- | --- | --- | --- | --- |')
+    for (const p of r.prompts) {
+      const m = p.matches[0]
+      L.push(m ? `| ${cell(p.prompt, 90)} | ${m.url}${m.needsJavaScript ? ' (needs JavaScript)' : ''} | ${pct(m.titleShare)} | ${pct(m.passage.share)} | ${cell(m.passage.heading, 60)} | ${cell(p.missing.join(', '), 80)} |` : `| ${cell(p.prompt, 90)} | none | — | — | — | ${cell(p.missing.join(', '), 80)} |`)
+    }
   }
   L.push('', '## Pages', '', '| URL | Status | Title | Words raw / rendered | Canonical | Schema |', '| --- | --- | --- | --- | --- | --- |')
   for (const p of r.pages) {

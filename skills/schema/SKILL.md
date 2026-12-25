@@ -56,6 +56,10 @@ Per page type, the types worth having:
 | Any page below the home page | `BreadcrumbList` matching the visible breadcrumb |
 | Event, recipe, video, job, local business | the matching type, when the page really is one |
 
+Markup is for rich results and for saying clearly what a page is about. Don't promise
+it will get the page cited by AI: Google says no special markup is needed for its AI
+features, and the one large test found no gain (see `../geo/evidence.md`).
+
 Skip types that earn nothing for the page and add maintenance.
 
 ## 4. Write it (when asked)

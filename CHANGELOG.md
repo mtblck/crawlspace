@@ -9,6 +9,36 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
 
 ## [Unreleased]
 
+### Added
+
+- `/crawlspace:geo` covers generative engine optimization: whether AI answers cite the site, for which
+  questions, who is cited instead, and what to change. It builds a prompt set, matches each prompt to a page,
+  measures citations from data you own, and grades every recommendation as documented, tested, observed or
+  judgement. `skills/geo/evidence.md` lists the sources, including what doesn't get pages cited. (#PR)
+- `scripts/ai-visibility.mjs` reads Bing Webmaster Tools' AI Performance export, Search Console's generative AI
+  export and answers you logged yourself: cited pages, queries and prompts, the sites cited instead, losses since
+  an earlier period, and checker findings on pages AI answers already use. Logged answers show the range their
+  number of runs supports. (#PR)
+- `scripts/ai-logs.mjs` reads server logs for the pages AI crawlers and assistants fetched, the errors they got
+  and the visits assistants sent, with optional checks against operators' published IP ranges. (#PR)
+- `seo-check.mjs --prompts FILE` shows the page and passage closest to each question people ask AI assistants,
+  and the words that are missing. (#PR)
+- New findings for pages that are indexed but kept out of AI answers: `ai.nosnippet` (P2, Google's AI Overviews
+  and AI Mode), `ai.copilot-noarchive` and `ai.copilot-nocache` (P3, Copilot). A site that sets these will score
+  lower than before. (#PR)
+- The launch checklist asks about Search Console's generative AI control and the two AI citation reports. (#PR)
+
+### Changed
+
+- `/crawlspace:ai-search` is now about access (can AI systems read and use the site); questions about being cited
+  go to `/crawlspace:geo`. (#PR)
+
+### Fixed
+
+- `robots.blocks-ai-search` no longer says that blocking ChatGPT-User or Perplexity-User keeps a site from being
+  cited: their operators say those fetchers may ignore robots.txt. (#PR)
+- `gsc.mjs` reads semicolon-separated exports. (#PR)
+
 ## [2.1.0] - 2026-11-27
 
 ### Added

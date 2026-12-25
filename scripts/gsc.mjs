@@ -22,6 +22,7 @@
 // get impressions and have P1/P2 checker findings.
 
 import { readFileSync, writeFileSync } from 'node:fs'
+import { parseCsv, separatorOf, toNumber } from './lib/table.mjs'
 
 const argv = process.argv.slice(2)
 const all = (n) => argv.flatMap((a, i) => (a === `--${n}` && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []))
@@ -42,31 +43,6 @@ const TOP = Number(opt('top', 25))
 
 // ---------------------------------------------------------------- reading
 
-export function parseCsv(text) {
-  text = text.replace(/^﻿/, '')
-  const firstLine = text.split(/\r?\n/, 1)[0]
-  const sep = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? '\t' : ','
-  const rows = []
-  let row = []
-  let cell = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++
-      else if (c === '"') quoted = false
-      else cell += c
-    } else if (c === '"') quoted = true
-    else if (c === sep) row.push(cell), (cell = '')
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(cell), rows.push(row), (row = []), (cell = '')
-    } else cell += c
-  }
-  if (cell || row.length) row.push(cell), rows.push(row)
-  return rows.filter((r) => r.some((c) => c.trim()))
-}
-
 const COLS = {
   query: /^(top )?quer(y|ies)$|^search query$|^keys?$/i,
   page: /^(top )?pages?$|^landing page$|^url$|^address$/i,
@@ -76,24 +52,17 @@ const COLS = {
   ctr: /^(url )?ctr$|^click.?through rate$/i,
   position: /^(average |avg\.? )?position$/i,
 }
-const num = (v) => {
-  if (v == null || v === '') return null
-  if (typeof v === 'number') return v
-  const s = String(v).trim().replace(/,/g, '')
-  if (s.endsWith('%')) return Number(s.slice(0, -1)) / 100
-  const n = Number(s)
-  return Number.isFinite(n) ? n : null
-}
-
 export function readRows(text) {
   let records
   const t = text.trim()
+  let decimalComma = false
   if (t.startsWith('[') || t.startsWith('{')) {
     const j = JSON.parse(t)
     records = Array.isArray(j) ? j : j.rows || []
     // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
     records = records.map((r) => (Array.isArray(r.keys) ? { query: r.keys[0], page: r.keys[1], ...r } : r))
   } else {
+    decimalComma = separatorOf(text) === ';'
     const [head, ...body] = parseCsv(text)
     records = body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), r[i]])))
   }
@@ -104,7 +73,7 @@ export function readRows(text) {
         const col = Object.keys(COLS).find((c) => COLS[c].test(k.trim()))
         if (col && out[col] == null) out[col] = v
       }
-      for (const c of ['clicks', 'impressions', 'ctr', 'position']) out[c] = num(out[c])
+      for (const c of ['clicks', 'impressions', 'ctr', 'position']) out[c] = toNumber(out[c], { decimalComma })
       if (out.ctr == null && out.impressions) out.ctr = (out.clicks || 0) / out.impressions
       if (out.ctr > 1) out.ctr /= 100 // a percentage without the % sign
       return out

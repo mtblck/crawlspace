@@ -16,5 +16,8 @@ results (inhouseseo/superseo-skills, Apache-2.0); separating AI search crawlers
 from training crawlers (zubair-trabzada/geo-seo-claude, MIT). The plugin's
 README has the full survey.
 
+The GEO skill (2026-12-25) rests on published documentation and studies, linked in
+`skills/geo/evidence.md`; facts are cited, and no text or code was copied.
+
 At run time the checker uses Playwright and its Chromium when they're already
 installed (Apache-2.0). Nothing is downloaded or bundled by this repo.
