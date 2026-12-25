@@ -32,7 +32,7 @@ import { aiLimits } from './lib/snippets.mjs'
 import { parsePrompts, matchPrompts } from './lib/prompts.mjs'
 import { templateGroups, spread, chrome, measureGroup, templateFindings } from './lib/templates.mjs'
 
-const VERSION = '2.1.0'
+const VERSION = '2.2.0'
 
 // ---------------------------------------------------------------- arguments
 
