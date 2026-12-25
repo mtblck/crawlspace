@@ -9,6 +9,8 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
 ### Added
 
 - `/crawlspace:geo` covers generative engine optimization: whether AI answers cite the site, for which
@@ -117,6 +119,7 @@ Released as the `seo` plugin in [mtblck/claude-marketplace](https://github.com/m
 (full site audit, page, schema, social with link previews, AI search, keywords, the link-graph crawl and the
 launch checklist). See that repo's history for details.
 
-[Unreleased]: https://github.com/mtblck/crawlspace/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/mtblck/crawlspace/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/mtblck/crawlspace/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/mtblck/crawlspace/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/mtblck/crawlspace/releases/tag/v2.0.0
