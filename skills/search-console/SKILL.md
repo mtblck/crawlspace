@@ -43,6 +43,11 @@ Note the date range and the property type. Query totals are lower than page
 totals because Google hides rare queries for privacy; say that if the numbers
 don't add up.
 
+The **Generative AI performance** report (AI Overviews and AI Mode) is a separate
+export with pages but no queries or positions. Don't pass it to `gsc.mjs` or add it to
+the numbers here, which already include it; `ai-visibility.mjs --google` reads it, in
+the `geo` skill.
+
 ## 2. Analyse the performance rows
 
 ```

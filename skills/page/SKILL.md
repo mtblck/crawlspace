@@ -66,6 +66,10 @@ has no competitive comparison.
   pages cover and this one doesn't, plus what this page can offer that they
   can't (first-hand experience, real numbers, screenshots, the maker's view).
   Don't pad it: more words that say nothing don't help.
+- **AI answers:** for the question the page should be cited for, the heading, the
+  answer and its specifics (number, condition, date) sit together in one passage that
+  makes sense on its own. The `geo` skill's `evidence.md` says what has evidence
+  behind it and what doesn't.
 - **Trust:** who wrote or made it and why they're credible, dates, sources for
   claims, contact or about links.
 - **Internal links:** which pages should link here with what anchor text, and

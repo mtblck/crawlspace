@@ -114,6 +114,9 @@ Also, when you can:
   with `--checker` pointing at this run, so P1/P2 findings on pages that already
   get impressions rank first. Never claim index coverage or traffic numbers you
   didn't see.
+- **AI answers:** add `--prompts prompts.txt` (questions customers ask assistants, one
+  per line) to see the closest page and passage for each. Whether AI products
+  actually cite the site is the `geo` skill's job; don't claim it from a crawl.
 - **Structured data:** the script parses JSON-LD and lists types; the `schema`
   skill in this plugin goes deeper.
 

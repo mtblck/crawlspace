@@ -9,6 +9,38 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
 
 ## [Unreleased]
 
+### Added
+
+- `/crawlspace:geo` covers generative engine optimization: whether AI answers cite the site, for which
+  questions, who is cited instead, and what to change. It builds a prompt set, matches each prompt to a page,
+  measures citations from data you own, and grades every recommendation as documented, tested, observed or
+  judgement. `skills/geo/evidence.md` lists the sources, including what doesn't get pages cited. (#28)
+- `scripts/ai-visibility.mjs` reads Bing Webmaster Tools' AI Performance export, Search Console's generative AI
+  export and answers you logged yourself: cited pages, queries and prompts, the sites cited instead, losses since
+  an earlier period, and checker findings on pages AI answers already use. Logged answers show the range their
+  number of runs supports. (#28)
+- `scripts/ai-logs.mjs` reads server logs for the pages AI crawlers and assistants fetched, the errors they got
+  and the visits assistants sent, with optional checks against each crawler's published IP ranges. Its
+  report leaves out IP addresses and query strings and hides path segments that look like emails or tokens. (#28)
+- `seo-check.mjs --prompts FILE` shows the page and passage closest to each question people ask AI assistants,
+  and the words that are missing. (#28)
+- New findings for pages that are indexed but kept out of AI answers: `ai.nosnippet` (P2, Google's AI Overviews
+  and AI Mode), `ai.copilot-noarchive` and `ai.copilot-nocache` (P3, Copilot). A site that sets these will score
+  lower than before. (#28)
+- The launch checklist asks about Search Console's generative AI control and the two AI citation reports. (#28)
+
+### Changed
+
+- `/crawlspace:ai-search` is now about access (can AI systems read and use the site); questions about being cited
+  go to `/crawlspace:geo`. (#28)
+
+### Fixed
+
+- `robots.blocks-ai-search` no longer says that blocking ChatGPT-User or Perplexity-User keeps a site from being
+  cited: their operators say those fetchers may ignore robots.txt. (#28)
+- The launch checklist page sets its language for screen readers when it's opened as a file. (#28)
+- `gsc.mjs` reads semicolon-separated exports and works out decimal commas from the numbers. (#28)
+
 ## [2.1.0] - 2026-11-27
 
 ### Added

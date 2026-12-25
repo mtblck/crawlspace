@@ -7,11 +7,11 @@
   </a>
 </h1>
 
-<h3 align="center">SEO audits that show their evidence.</h3>
+<h3 align="center">SEO and GEO audits that show their evidence.</h3>
 
 <p align="center">
   A Claude Code plugin that audits a site against the HTML its server really sends and the code that sends it.<br />
-  Graded findings, a launch checklist, previews of every shared link, and fixes when you ask. No paid tools or API keys.
+  Graded findings, a launch checklist, previews of every shared link, a measure of how often AI answers cite you, and fixes when you ask. No paid tools or API keys.
 </p>
 
 <p align="center">
@@ -89,6 +89,15 @@ It's also in [mtblck/claude-marketplace](https://github.com/mtblck/claude-market
 `crawlspace@mtblck`. Until 2.0.0 it lived there as the `seo` plugin, so `/seo:audit` is now
 `/crawlspace:audit`.
 
+### SEO and GEO
+
+SEO gets a page found and clicked. GEO (generative engine optimization) gets it used as a source
+when someone asks ChatGPT, Copilot, Perplexity or Google's AI Mode. `/crawlspace:geo` starts from
+the questions your customers ask, finds the page that should answer each, measures how often AI
+answers cite you from data you own, and says what to change. Every recommendation carries its grade
+(documented, tested, observed or judgement), and [the evidence](skills/geo/evidence.md) lists what
+doesn't work too, such as adding llms.txt or schema to get cited. There is no made-up GEO score.
+
 ## Skills
 
 | Skill | Use it for |
@@ -100,7 +109,8 @@ It's also in [mtblck/claude-marketplace](https://github.com/mtblck/claude-market
 | `/crawlspace:keywords [url \| topic] [competitors]` | Keyword research without paid tools: queries from the site, search results, People Also Ask, forums and Search Console data, one primary query per page, cannibalisation and gaps, `keywords.md` and a CSV. |
 | `/crawlspace:search-console [exports]` | Google's own numbers, from a Search Console export or MCP server: striking-distance queries, low CTR for the position, real cannibalisation, why clicks dropped (ranking, demand or CTR), indexing states, and checker findings on pages that already get impressions. |
 | `/crawlspace:links [url]` | Internal linking plan from the real link graph: orphans, buried pages, pages with one link or none, vague anchors, missing hubs, and specific links to add (source, anchor, target), using the keyword map when there is one. |
-| `/crawlspace:ai-search [url]` | AI crawler access, pages that work without JavaScript, quotable content, entity clarity, llms.txt, and agent readiness (Content-Signal, Markdown for agents, firewalls blocking AI fetchers), each call labelled documented or judgement. |
+| `/crawlspace:geo [url \| prompts \| measure]` | Whether AI answers cite the site, for which questions, and who is cited instead: a prompt set, the page and passage that match each prompt, citations from Bing's and Google's AI reports, server logs and repeated answers, and changes graded by evidence. |
+| `/crawlspace:ai-search [url]` | Whether AI systems can read and use the site: AI crawler access, settings that keep pages out of AI answers, pages that work without JavaScript, quotable content, entity clarity, llms.txt, and agent readiness (Content-Signal, Markdown for agents, firewalls blocking AI fetchers), each call labelled documented or judgement. |
 
 Claude also picks them up from their descriptions: "why isn't this page indexed?", "check how this
 link looks on Slack".
@@ -118,6 +128,7 @@ node scripts/seo-check.mjs --url http://localhost:4173   # a local build
 node scripts/seo-check.mjs --url https://example.com --crawl 300   # also walk links: depth, orphans, inbound links, anchors, URL hygiene
 node scripts/seo-check.mjs --url http://localhost:4173 --baseline seo.json   # what regressed since an earlier run
 node scripts/seo-check.mjs --url https://new.example.com --redirects old-urls.csv   # after a migration
+node scripts/seo-check.mjs --url https://example.com --prompts prompts.txt   # the closest page to each question
 ```
 
 <p align="center">
@@ -134,7 +145,7 @@ lazy-loaded first image), JSON-LD parsing (with Product offer and LocalBusiness 
 businesses, and one phone number across the site), template page groups (sampled pages of each URL pattern
 compared for near-duplicate or thin text, and their share of the sitemap), Open Graph and Twitter card tags (fetching each share
 image to check its status, type, file size, pixel size and ratio), mixed content, hreflang
-codes and return links, internal link status, favicons, apple-touch-icon, manifest and
+codes and return links, settings that keep an indexed page out of AI answers (`nosnippet`, `noarchive`), internal link status, favicons, apple-touch-icon, manifest and
 theme-color, soft 404s, http → https and www/apex consolidation (live sites only), and what only appears after JavaScript runs.
 It exits 1 when there's a P1, so it can gate a deploy.
 
@@ -147,6 +158,9 @@ After a migration or a URL change, `--redirects FILE` checks every old URL: a te
 old URLs or paths (optionally `old,new` to say where each should land) or the old `sitemap.xml`. Each
 must 301 or 308 in one hop to a page that answers 200, is indexable and is its own canonical. It
 flags missing redirects, temporary ones, chains, loops, redirects to the home page and wrong targets.
+
+With `--prompts`, a list of questions people ask AI assistants, it shows the page and passage
+closest to each and the words that are missing. It compares words, not meaning, and isn't graded.
 
 The score deducts once per kind of problem (P1 12, P2 4, P3 1). It's a gauge for
 comparing runs, not a ranking prediction.
@@ -176,6 +190,20 @@ MCP server, Sheets or BigQuery) and lists striking-distance queries, low CTR jud
 CTR at that position, cannibalisation, lost clicks with the number that moved, and checker findings on pages
 that get impressions. It reads files only and calls no API.
 
+### AI citations and AI traffic
+
+`scripts/ai-visibility.mjs --site <host>` reads Bing's AI Performance export (`--bing`), Search
+Console's generative AI export (`--google`) and answers you logged yourself (`--answers`), and reports
+the prompts, pages and queries that get cited, who is cited instead, and what was lost since an
+earlier period. Logged answers come with the range their number of runs supports, so three lucky
+answers don't look like a trend.
+
+`scripts/ai-logs.mjs --logs access.log` reads server logs (combined format or JSON, plain or `.gz`):
+pages AI crawlers and assistants fetched, the errors they got, and visits assistants sent. It can check
+crawlers against their operators' published IP ranges. Its report leaves out IP addresses and query
+strings and hides path segments that look like emails or tokens; read it through before sharing it,
+since a URL can identify someone in ways it can't recognise. Both scripts read files only and call no AI product or API.
+
 ### Launch checklist
 
 `scripts/checklist.mjs --from seo.json --out <dir>` turns a checker run into an interactive launch
@@ -190,8 +218,9 @@ save into the page; re-runs carry ticks over and move fixed items to their own s
 ## How the repo is laid out
 
 ```
-skills/      audit, page, schema, social, keywords, ai-search (each a SKILL.md)
-scripts/     seo-check.mjs (the checker), social-preview.mjs, checklist.mjs, lib/, test/
+skills/      audit, page, schema, social, keywords, links, search-console, geo, ai-search (each a SKILL.md)
+scripts/     seo-check.mjs (the checker), social-preview.mjs, checklist.mjs, field-cwv.mjs, gsc.mjs,
+             ai-visibility.mjs, ai-logs.mjs, lib/, test/
 templates/   checklist.html and an example checklist.json
 brand/       Crawlspace's own brand kit (logos, colours, type, guidelines), made with brand-kit
 ```

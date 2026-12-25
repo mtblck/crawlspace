@@ -21,7 +21,10 @@
 // whether position, impressions or CTR explains it; with --checker, pages that
 // get impressions and have P1/P2 checker findings.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { parseWith, readJson } from './lib/cli.mjs'
+import { cell } from './lib/text.mjs'
+import { parseRecords, pickColumns, toNumber } from './lib/table.mjs'
 
 const argv = process.argv.slice(2)
 const all = (n) => argv.flatMap((a, i) => (a === `--${n}` && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []))
@@ -42,31 +45,6 @@ const TOP = Number(opt('top', 25))
 
 // ---------------------------------------------------------------- reading
 
-export function parseCsv(text) {
-  text = text.replace(/^﻿/, '')
-  const firstLine = text.split(/\r?\n/, 1)[0]
-  const sep = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? '\t' : ','
-  const rows = []
-  let row = []
-  let cell = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++
-      else if (c === '"') quoted = false
-      else cell += c
-    } else if (c === '"') quoted = true
-    else if (c === sep) row.push(cell), (cell = '')
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(cell), rows.push(row), (row = []), (cell = '')
-    } else cell += c
-  }
-  if (cell || row.length) row.push(cell), rows.push(row)
-  return rows.filter((r) => r.some((c) => c.trim()))
-}
-
 const COLS = {
   query: /^(top )?quer(y|ies)$|^search query$|^keys?$/i,
   page: /^(top )?pages?$|^landing page$|^url$|^address$/i,
@@ -76,35 +54,17 @@ const COLS = {
   ctr: /^(url )?ctr$|^click.?through rate$/i,
   position: /^(average |avg\.? )?position$/i,
 }
-const num = (v) => {
-  if (v == null || v === '') return null
-  if (typeof v === 'number') return v
-  const s = String(v).trim().replace(/,/g, '')
-  if (s.endsWith('%')) return Number(s.slice(0, -1)) / 100
-  const n = Number(s)
-  return Number.isFinite(n) ? n : null
-}
+
+const NUMERIC = ['clicks', 'impressions', 'ctr', 'position']
 
 export function readRows(text) {
-  let records
-  const t = text.trim()
-  if (t.startsWith('[') || t.startsWith('{')) {
-    const j = JSON.parse(t)
-    records = Array.isArray(j) ? j : j.rows || []
-    // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
-    records = records.map((r) => (Array.isArray(r.keys) ? { query: r.keys[0], page: r.keys[1], ...r } : r))
-  } else {
-    const [head, ...body] = parseCsv(text)
-    records = body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), r[i]])))
-  }
-  return records
-    .map((r) => {
-      const out = {}
-      for (const [k, v] of Object.entries(r)) {
-        const col = Object.keys(COLS).find((c) => COLS[c].test(k.trim()))
-        if (col && out[col] == null) out[col] = v
-      }
-      for (const c of ['clicks', 'impressions', 'ctr', 'position']) out[c] = num(out[c])
+  const { records, separator } = parseRecords(text)
+  // the API's shape: { keys: [query, page], clicks, ... }; assume query, page order
+  const named = records.map(({ keys, ...r }) => (Array.isArray(keys) ? { query: keys[0], page: keys[1], ...r } : { ...r, ...(keys == null ? {} : { keys }) }))
+  const { rows, decimalComma } = pickColumns({ records: named, separator }, COLS, NUMERIC)
+  return rows
+    .map((out) => {
+      for (const c of NUMERIC) out[c] = toNumber(out[c], { decimalComma })
       if (out.ctr == null && out.impressions) out.ctr = (out.clicks || 0) / out.impressions
       if (out.ctr > 1) out.ctr /= 100 // a percentage without the % sign
       return out
@@ -246,7 +206,6 @@ export function analyse(rows, { previous = null, checker = null, min = 50, top =
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 const pos = (x) => (x == null ? '—' : x.toFixed(1))
-const cell = (v) => (v == null || v === '' ? '—' : String(v).replace(/\|/g, '\\|').slice(0, 80))
 const what = (u) => [u.query && `"${cell(u.query)}"`, u.page && cell(keyOf(u.page))].filter(Boolean).join(' on ')
 
 export function report(r) {
@@ -290,15 +249,15 @@ export function report(r) {
 
 // ---------------------------------------------------------------- main
 
-const load = (files) => files.flatMap((f) => readRows(readFileSync(f, 'utf8')))
+const load = (name) => all(name).flatMap((f) => parseWith(readRows, f, name, 'CSV or JSON'))
 try {
-  const rows = load(all('rows'))
+  const rows = load('rows')
   if (!rows.length) {
     console.error('No rows with impressions and a query or page column were found. Check the column names (see --help).')
     process.exit(2)
   }
-  const previous = all('previous').length ? load(all('previous')) : null
-  const checker = opt('checker') ? JSON.parse(readFileSync(opt('checker'), 'utf8')) : null
+  const previous = all('previous').length ? load('previous') : null
+  const checker = opt('checker') ? readJson(opt('checker'), 'checker') : null
   const result = analyse(rows, { previous, checker, min: MIN, top: TOP })
   const md = report(result)
   if (opt('json')) writeFileSync(opt('json'), JSON.stringify(result, null, 2))

@@ -38,7 +38,8 @@ each topic it writes about), collect queries from:
   News and niche forums; note the recurring questions and the exact phrasing.
 - **AI assistant prompts:** the longer, conversational versions ("what's a free
   tool to turn a photo into a cutting file for a laser cutter"). Write them from
-  the forum questions; they're what `ai-search` optimises for.
+  the forum questions; they're what the `geo` skill
+  tracks and optimises for.
 - **Competitors** the user names, or the sites that keep ranking for the seed
   queries: read their key pages (titles, H1s, headings, page types) to see which
   queries they target that this site doesn't. Never claim to know their rankings
