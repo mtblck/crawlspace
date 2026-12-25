@@ -38,6 +38,7 @@ version with the date and bumps `plugin.json` and `VERSION` in `scripts/seo-chec
 
 - `robots.blocks-ai-search` no longer says that blocking ChatGPT-User or Perplexity-User keeps a site from being
   cited: their operators say those fetchers may ignore robots.txt. (#28)
+- The launch checklist page sets its language for screen readers when it's opened as a file. (#28)
 - `gsc.mjs` reads semicolon-separated exports and works out decimal commas from the numbers. (#28)
 
 ## [2.1.0] - 2026-11-27

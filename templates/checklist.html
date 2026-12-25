@@ -97,6 +97,9 @@ footer { font-size: 12px; color: var(--muted); }
 </div>
 
 <script>
+// Opened as a file there is no host page to set the language for screen readers
+document.documentElement.lang ||= 'en'
+
 (() => {
   const $ = (id) => document.getElementById(id)
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
