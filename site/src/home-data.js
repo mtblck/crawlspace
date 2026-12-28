@@ -1,11 +1,11 @@
-import { CHECK_COUNT, VERSION } from './data.js'
+import { CHECK_COUNT, NEWS_VERSION } from './data.js'
 
 /** The stat strip under the map. */
 export const STATS = [
   {
     n: String(CHECK_COUNT),
     label: 'checks in the bundled checker',
-    src: `counted in the ${VERSION} source`,
+    src: `counted in the ${NEWS_VERSION} source`,
   },
   {
     n: '21',
@@ -26,7 +26,7 @@ export const STATS = [
   },
 ]
 
-/** What the current version added, a card each. */
+/** What NEWS_VERSION added, a card each. */
 export const NEWS = [
   {
     page: 'geo',

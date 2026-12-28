@@ -18,7 +18,9 @@ export const VERCEL = {
   label: 'Vercel, The rise of the AI crawler, Dec 2024',
 }
 
-/** Checks added in the current version (2.2.0: the three ai.* ones). */
+/** The release the site's news is about. Change it with isNewCheck, the skills' `isNew` and home-data.js. */
+export const NEWS_VERSION = '2.2.0'
+/** Checks added in it: the three ai.* ones. */
 export const isNewCheck = (id) => id.startsWith('ai.')
 
 export const SKILLS = [

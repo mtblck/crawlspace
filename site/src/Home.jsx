@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Shell, Segmented } from './Shell.jsx'
-import { VERCEL, VERSION, SKILLS, pathOf } from './data.js'
+import { NEWS_VERSION, VERCEL, SKILLS, pathOf } from './data.js'
 import { HarborMap } from './HarborMap.jsx'
 import { CHAIN, EARLIER, NEWS, STATS } from './home-data.js'
 
@@ -144,7 +144,7 @@ export function Home() {
           }}
         >
           <h2 id="new" className="cs-h2" style={{ margin: 0 }}>
-            New in {VERSION}
+            New in {NEWS_VERSION}
           </h2>
           <span className="cs-note">released 24 Dec 2026 · 3 new checks · 1 new skill</span>
         </div>

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "site-kit dev",
-    "build": "eslint . && site-kit build",
+    "build": "eslint . && npm test && site-kit build",
     "fonts": "site-kit fonts",
     "test": "node --test \"test/*.test.js\"",
     "verify": "site-kit verify"

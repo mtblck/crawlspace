@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Shell } from './Shell.jsx'
-import { CHECK_COUNT as TOTAL, CHECK_GROUPS, VERSION, isNewCheck, sevClass } from './data.js'
+import { CHECK_COUNT as TOTAL, CHECK_GROUPS, NEWS_VERSION, isNewCheck, sevClass } from './data.js'
 
 const ALL = CHECK_GROUPS.flatMap((g) => g.checks)
 const NEW_COUNT = ALL.filter(([id]) => isNewCheck(id)).length
@@ -137,7 +137,7 @@ function Results({ group, ids }) {
       <p style={{ margin: 0, color: 'var(--cs-muted)', maxWidth: '52em' }}>
         {group
           ? group.blurb
-          : `${TOTAL} checks in ${CHECK_GROUPS.length} families. ${NEW_COUNT} of them are new in ${VERSION}.`}
+          : `${TOTAL} checks in ${CHECK_GROUPS.length} families. ${NEW_COUNT} of them are new in ${NEWS_VERSION}.`}
       </p>
       {ids.length ? (
         <ul className="cs-ids">
@@ -184,7 +184,7 @@ export function Checks() {
         <h1 className="cs-h1">{TOTAL} checks. Here’s every one.</h1>
         <p className="cs-lead">
           Each check has an id you’ll see in the report, a grade, and evidence behind it. Pick a family, filter by
-          grade, or search. The ones marked new arrived in {VERSION}.
+          grade, or search. The ones marked new arrived in {NEWS_VERSION}.
         </p>
 
         <Filters grade={grade} onGrade={setGrade} q={q} onQ={setQ} />
