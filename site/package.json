@@ -1,0 +1,24 @@
+{
+  "name": "crawlspace-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "site-kit dev",
+    "build": "eslint . && npm test && site-kit build",
+    "fonts": "site-kit fonts",
+    "test": "node --test \"test/*.test.js\"",
+    "verify": "site-kit verify"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
+    "site-kit": "github:mtblck/site-kit#cb09b238f301cd8fe060610ff06f9c285ddd4a13"
+  }
+}

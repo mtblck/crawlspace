@@ -1,0 +1,44 @@
+/* Run: the pipeline */
+.cs-pipe {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-pipe-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 200px;
+  padding: 16px;
+  border: 1px solid var(--cs-rule);
+  border-radius: 10px;
+  background: var(--cs-panel);
+  transition:
+    border-color 0.3s ease,
+    opacity 0.3s ease;
+}
+.cs-pipe-step[data-state='waiting'] {
+  opacity: 0.55;
+}
+.cs-pipe-step[data-state='active'] {
+  border-color: var(--cs-amber);
+}
+.cs-pipe-step[data-state='done'] {
+  border-color: var(--cs-cyan);
+}
+.cs-pipe-bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--cs-rule);
+}
+.cs-pipe-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--cs-cyan);
+}

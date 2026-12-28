@@ -1,0 +1,25 @@
+/* High contrast themes drop background colors, so the chosen one takes the system's selection colors. */
+@media (forced-colors: active) {
+  .cs .cs-chip[aria-pressed='true'],
+  .cs .cs-chip[aria-selected='true'],
+  .cs-seg button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* The map's lettering is drawn for its own dark ground. */
+  .cs-svg-scroll svg {
+    forced-color-adjust: none;
+    background: var(--cs-bg);
+  }
+  /* These hold text in colors of its own, so they get an outline instead. */
+  .cs-fam[aria-pressed='true'],
+  .cs-row-btn[aria-pressed='true'],
+  .cs-ask[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .cs-tabs button:not([aria-selected='true']) {
+    border-bottom-color: Canvas;
+  }
+}

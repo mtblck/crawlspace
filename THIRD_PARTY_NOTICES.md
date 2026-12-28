@@ -20,4 +20,11 @@ The GEO skill (2026-12-25) rests on published documentation and studies, linked 
 `skills/geo/evidence.md`; facts are cited, and no text or code was copied.
 
 At run time the checker uses Playwright and its Chromium when they're already
-installed (Apache-2.0). Nothing is downloaded or bundled by this repo.
+installed (Apache-2.0). The plugin downloads and bundles nothing.
+
+## The website's fonts
+
+In `site/public/fonts/`, each with its full license beside it:
+
+- Space Grotesk (SIL Open Font License 1.1, © 2020 The Space Grotesk Project Authors)
+- Space Mono (SIL Open Font License 1.1, © 2016 The Space Mono Project Authors)

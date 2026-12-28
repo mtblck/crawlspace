@@ -1,0 +1,86 @@
+/* The Crawlspace pages (mattblack.space/skills/crawlspace/ and its sub-pages).
+   A dark blueprint look of their own, apart from the rest of the site: the palette
+   below is checked for 4.5:1 against both backgrounds (#0b1424 and #0d1a2e). */
+
+:root {
+  color-scheme: dark;
+  --cs-bg: #0b1424;
+  --cs-panel: #0d1a2e;
+  --cs-raise: #13233d;
+  --cs-grid: #14213a;
+  --cs-rule: #22314d;
+  --cs-edge: #2c3d5e;
+  --cs-ink: #dbe6f5;
+  --cs-muted: #a9b8cf;
+  --cs-faint: #8796ad;
+  --cs-cyan: #5ad1e6;
+  --cs-cyan-hi: #a6ecf7;
+  --cs-amber: #f2b84b;
+  --cs-red: #ff7b7b;
+  --cs-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --cs-mono: 'Space Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--cs-bg);
+}
+
+.cs {
+  min-height: 100vh;
+  color: var(--cs-ink);
+  font-family: var(--cs-sans);
+  line-height: 1.5;
+  background-color: var(--cs-bg);
+  background-image:
+    linear-gradient(var(--cs-grid) 1px, transparent 1px), linear-gradient(90deg, var(--cs-grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-font-smoothing: antialiased;
+}
+.cs *,
+.cs *::before,
+.cs *::after {
+  box-sizing: border-box;
+}
+.cs a {
+  color: var(--cs-cyan);
+}
+.cs a:hover {
+  color: var(--cs-cyan-hi);
+}
+.cs button,
+.cs input {
+  font: inherit;
+  color: inherit;
+}
+.cs button {
+  cursor: pointer;
+}
+.cs :focus-visible {
+  outline: 2px solid var(--cs-cyan);
+  outline-offset: 2px;
+}
+.cs code,
+.cs pre,
+.cs-mono {
+  font-family: var(--cs-mono);
+}
+.cs-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+.cs-skip {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 40;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--cs-cyan);
+  color: var(--cs-bg) !important;
+}
+.cs-skip:focus {
+  left: 8px;
+}

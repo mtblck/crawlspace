@@ -1,0 +1,40 @@
+/* Drift */
+.cs-diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+  gap: 10px;
+  padding: 18px;
+}
+.cs-diff-side {
+  padding: 14px;
+  border: 1px solid var(--cs-rule);
+  border-radius: 8px;
+  background: var(--cs-bg);
+}
+.cs-diff-side .cs-note {
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+.cs-diff-side pre {
+  margin: 0;
+  color: var(--cs-muted);
+  font: 13px/1.7 var(--cs-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cs-diff-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-amber);
+  font-family: var(--cs-mono);
+}
+.cs-gate {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 6px;
+  color: var(--cs-bg);
+  font: 700 13px var(--cs-mono);
+}

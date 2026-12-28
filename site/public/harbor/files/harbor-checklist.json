@@ -1,0 +1,389 @@
+{
+  "title": "Harbor launch checklist",
+  "url": "http://localhost:4301/",
+  "generated": "2026-11-19",
+  "source": "seo-check 1.4.0 via /crawlspace:audit",
+  "score": 55,
+  "sections": [
+    {
+      "id": "p1",
+      "title": "Fix before launch",
+      "intro": "These stop pages from being crawled or indexed, or break every share of a page.",
+      "items": []
+    },
+    {
+      "id": "p2",
+      "title": "Fix soon",
+      "intro": "These cost visibility or clicks.",
+      "items": [
+        {
+          "id": "finding.render.content-js-only",
+          "title": "Prerender the public pages",
+          "detail": "Every page is an empty <div id=\"root\"> until JavaScript runs. Google renders it later, but Slack, LinkedIn and AI crawlers see nothing. Write one HTML file per public route at build time.",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": "One file per route at build time. That fixes the titles and links too."
+        },
+        {
+          "id": "finding.title.duplicate",
+          "title": "Give each page its own title",
+          "detail": "All seven pages are titled \"Harbor\". Set a title per route in the prerendered HTML: what the page offers first, the brand last.",
+          "where": "Every page",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.description.missing",
+          "title": "Write a meta description for each page",
+          "detail": "No page has one, so search results and shares make one up. One or two sentences each, about 150 characters.",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.crawl.no-links",
+          "title": "Use real links in the navigation",
+          "detail": "The nav is spans with click handlers, so crawlers find no way from the home page to anything else. Make them <a href>.",
+          "where": "Every page",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.soft-404",
+          "title": "Return a real 404 for unknown URLs",
+          "detail": "Any made-up URL answers 200 with the home page, so typos become indexable duplicates. Serve the not-found page with a 404 status.",
+          "where": "/seo-check-h92mqg6f",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.social.image-svg",
+          "title": "Use a PNG share image",
+          "detail": "og:image points at the SVG logo, which no platform shows. Use a 1200 \u00d7 630 PNG; brand-kit already made one.",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.social.description",
+          "title": "Add og:description",
+          "detail": "Comes free with the meta descriptions above.",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P2",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.html.lang",
+          "title": "Set lang=\"en\" on <html>",
+          "detail": "Screen readers and search engines use it to pick the language.",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P2",
+          "links": [],
+          "done": true,
+          "doneAt": "2026-11-18",
+          "note": ""
+        },
+        {
+          "id": "finding.sitemap.redirect",
+          "title": "Take /app out of the sitemap",
+          "detail": "It redirects to the login page, and robots.txt already disallows it. List only the public pages.",
+          "where": "/app",
+          "priority": "P2",
+          "links": [],
+          "done": true,
+          "doneAt": "2026-11-18",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Polish",
+      "intro": "Small things worth doing while you are in the code.",
+      "items": [
+        {
+          "id": "finding.canonical.other",
+          "title": "Canonicalised to another page",
+          "detail": "/. Fine for duplicates; wrong for a page that should rank. (6 occurrences)",
+          "where": "6 pages: /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about, /app",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.icons.apple-touch",
+          "title": "No apple-touch-icon (180\u00d7180 PNG) for iOS home screens and iMessage link previews",
+          "detail": "",
+          "where": "Every page",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.icons.theme-color",
+          "title": "No <meta name=\"theme-color\">",
+          "detail": "mobile browser bars and some link previews (Discord) use it for the accent colour.",
+          "where": "Every page",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.img.dimensions",
+          "title": "1 image(s) without width and height (layout shift)",
+          "detail": "(7 occurrences)",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.sitemap.lastmod-uniform",
+          "title": "Every <lastmod> is 2026-11-18",
+          "detail": "a build-time stamp, not real change dates, so search engines learn to ignore it.",
+          "where": "/sitemap.xml",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.social.image-alt",
+          "title": "No og:image:alt (or twitter:image:alt) for screen-reader users of the preview",
+          "detail": "(7 occurrences)",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.social.twitter-card",
+          "title": "No twitter:card",
+          "detail": "X shows at most a small card. Use summary_large_image for a full-width image. (7 occurrences)",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.title.changes",
+          "title": "JavaScript changes the title from \"Harbor\" to \"Harbor",
+          "detail": "a calm read-it-later app for links, notes and files\"; non-rendering crawlers see the first. (7 occurrences)",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "finding.title.short",
+          "title": "Title is only 6 characters",
+          "detail": "\"Harbor\". (7 occurrences)",
+          "where": "7 pages: /, /features, /pricing, /blog, /blog/read-it-later-without-the-guilt, /about \u2026",
+          "priority": "P3",
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "title": "Set up once",
+      "intro": "No crawl can see these. Tick what is already done.",
+      "items": [
+        {
+          "id": "setup.gsc",
+          "title": "Verify the site in Google Search Console",
+          "detail": "Add a Domain property and verify it with the DNS TXT record, so every protocol and subdomain is covered.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "Open Search Console",
+              "href": "https://search.google.com/search-console"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.gsc-sitemap",
+          "title": "Submit the sitemap in Search Console",
+          "detail": "Sitemaps \u2192 add the sitemap URL. Then check Pages \u2192 \"Why pages aren't indexed\" a few days later.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "Sitemaps report help",
+              "href": "https://support.google.com/webmasters/answer/7451001"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.gsc-health",
+          "title": "Check Manual actions and Security issues",
+          "detail": "Search Console \u2192 Security & Manual actions. Both should say \"No issues detected\"; anything else outranks every other item here.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "Manual actions report help",
+              "href": "https://support.google.com/webmasters/answer/9044175"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.bing",
+          "title": "Add the site to Bing Webmaster Tools",
+          "detail": "Import it from Search Console in one step, then submit the sitemap. Bing feeds DuckDuckGo, Yahoo, Copilot and several AI search products.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "Open Bing Webmaster Tools",
+              "href": "https://www.bing.com/webmasters"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.indexnow",
+          "title": "Decide on IndexNow",
+          "detail": "Optional: tells Bing, Yandex, Seznam and Naver about changed pages straight away (not Google). Worth it for sites that publish often.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "IndexNow",
+              "href": "https://www.indexnow.org"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.profiles",
+          "title": "Link profiles both ways",
+          "detail": "List the GitHub, LinkedIn and social profiles in the Person or Organization JSON-LD sameAs, and link each profile back to the site. For Mastodon, add <link rel=\"me\"> and <meta name=\"fediverse:creator\"> to the home page.",
+          "where": "",
+          "priority": null,
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.analytics",
+          "title": "Make organic search traffic measurable",
+          "detail": "Vercel Web Analytics referrers, GA4 or Plausible: something that separates search traffic, so the next audit can show what changed.",
+          "where": "",
+          "priority": null,
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.share-test",
+          "title": "Share the home page once on each platform",
+          "detail": "Paste the link in a Slack DM to yourself and run it through the Facebook Sharing Debugger and LinkedIn Post Inspector, which also refresh their caches.",
+          "where": "",
+          "priority": null,
+          "links": [
+            {
+              "label": "Facebook Sharing Debugger",
+              "href": "https://developers.facebook.com/tools/debug/"
+            },
+            {
+              "label": "LinkedIn Post Inspector",
+              "href": "https://www.linkedin.com/post-inspector/"
+            }
+          ],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.links",
+          "title": "Review who links to the site",
+          "detail": "Search Console \u2192 Links shows the top linking sites and pages. Search the brand and product names for mentions that don't link, and ask those authors for a link.",
+          "where": "",
+          "priority": null,
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.refresh",
+          "title": "Refresh content older than a year",
+          "detail": "Revisit pages whose facts, screenshots or \"latest\" claims haven't changed in 12 months; update them and their lastmod, or retire them with a redirect.",
+          "where": "",
+          "priority": null,
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        },
+        {
+          "id": "setup.redirects",
+          "title": "Keep redirects for old URLs",
+          "detail": "When routes change or the site moves domain, 301 every URL that ever had traffic to its new home, and keep the old property in Search Console.",
+          "where": "",
+          "priority": null,
+          "links": [],
+          "done": false,
+          "doneAt": null,
+          "note": ""
+        }
+      ]
+    }
+  ]
+}

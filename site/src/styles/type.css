@@ -1,0 +1,172 @@
+/* ── Type and blocks ───────────────────────────────────────────────────── */
+.cs-main {
+  padding-top: 56px;
+  padding-bottom: 80px;
+}
+.cs-kicker {
+  margin: 0 0 14px;
+  font-family: var(--cs-mono);
+  font-size: 13px;
+  color: var(--cs-cyan);
+}
+.cs-h1 {
+  margin: 0 0 14px;
+  max-width: 15em;
+  /* A command such as /crawlspace:audit is one long word: break it on a 320px phone. */
+  overflow-wrap: break-word;
+  font-size: clamp(38px, 5.2vw, 60px);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+}
+.cs-lead {
+  margin: 0 0 28px;
+  max-width: 46em;
+  color: var(--cs-muted);
+  font-size: 17px;
+  line-height: 1.55;
+}
+.cs-h2 {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.cs-h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.cs-sub {
+  margin: 0 0 24px;
+  max-width: 44em;
+  color: var(--cs-muted);
+}
+.cs-note {
+  margin: 0;
+  font-family: var(--cs-mono);
+  font-size: 12px;
+  color: var(--cs-faint);
+}
+.cs-panel {
+  border: 1px solid var(--cs-rule);
+  border-radius: 12px;
+  background: var(--cs-panel);
+}
+.cs-pad {
+  padding: 20px;
+}
+.cs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cs-section {
+  margin-top: 56px;
+}
+.cs-code {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--cs-rule);
+  border-radius: 8px;
+  background: var(--cs-bg);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cs-dim {
+  color: var(--cs-faint);
+}
+
+/* Buttons and toggles */
+.cs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--cs-cyan);
+  color: var(--cs-bg) !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+.cs-btn:hover {
+  background: var(--cs-cyan-hi);
+}
+.cs-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--cs-edge);
+  color: var(--cs-ink) !important;
+  font-weight: 600;
+}
+.cs-btn-ghost:hover {
+  background: var(--cs-raise);
+  border-color: var(--cs-cyan);
+}
+.cs-btn-amber {
+  background: var(--cs-amber);
+}
+.cs-btn-amber:hover {
+  background: #f7cf7f;
+}
+.cs-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cs-edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cs-ink);
+  font-family: var(--cs-mono);
+  font-size: 13px;
+  text-align: left;
+}
+.cs-chip:hover {
+  border-color: var(--cs-cyan);
+}
+.cs-chip[aria-pressed='true'],
+.cs-chip[aria-selected='true'] {
+  background: var(--cs-cyan);
+  border-color: var(--cs-cyan);
+  color: var(--cs-bg);
+}
+.cs-chip-soft[aria-pressed='true'],
+.cs-chip-soft[aria-selected='true'] {
+  background: var(--cs-raise);
+  color: var(--cs-ink);
+}
+.cs-sev {
+  font-family: var(--cs-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cs-p1 {
+  color: var(--cs-red);
+}
+.cs-p2 {
+  color: var(--cs-amber);
+}
+.cs-p3 {
+  color: var(--cs-muted);
+}
+.cs-ok {
+  color: var(--cs-cyan);
+}
+.cs-new {
+  font-family: var(--cs-mono);
+  font-size: 10px;
+  color: var(--cs-bg);
+  background: var(--cs-amber);
+  border-radius: 3px;
+  padding: 2px 5px;
+}

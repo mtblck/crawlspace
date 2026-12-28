@@ -1,0 +1,29 @@
+/* ── Small screens ────────────────────────────────────────────────────── */
+@media (max-width: 1000px) {
+  .cs-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .cs-wrap {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .cs-split,
+  .cs-side,
+  .cs-g2,
+  .cs-g3 {
+    grid-template-columns: 1fr;
+  }
+  .cs-stats-in {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cs-main {
+    padding-top: 36px;
+  }
+}
+@media (max-width: 560px) {
+  .cs-g4 {
+    grid-template-columns: 1fr;
+  }
+}
