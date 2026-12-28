@@ -1,0 +1,153 @@
+/* Start */
+.cs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--cs-rule);
+}
+.cs-tabs button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--cs-muted);
+  font: 13px var(--cs-mono);
+  cursor: pointer;
+}
+.cs-tabs button:hover {
+  color: var(--cs-ink);
+}
+.cs-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--cs-cyan);
+  color: var(--cs-ink);
+}
+.cs .cs-copy {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cs .cs-copy button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cs-cyan);
+  color: var(--cs-bg);
+  font: 700 15px var(--cs-sans);
+  cursor: pointer;
+}
+.cs .cs-copy button:hover {
+  background: var(--cs-cyan-hi);
+}
+.cs .cs-copy-status {
+  color: var(--cs-muted);
+  font: 12px var(--cs-mono);
+}
+.cs-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.cs-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--cs-rule);
+}
+.cs-list li:last-child {
+  border-bottom: 0;
+}
+.cs-list li span {
+  color: var(--cs-muted);
+  font-size: 14px;
+}
+.cs-faq {
+  border: 1px solid var(--cs-rule);
+  border-radius: 10px;
+  background: var(--cs-panel);
+}
+.cs-faq[data-open='true'] {
+  border-color: var(--cs-cyan);
+}
+.cs-faq button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--cs-ink);
+  font: 500 15px var(--cs-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.cs-faq p {
+  margin: 0;
+  padding: 0 16px 16px;
+  color: var(--cs-muted);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-hop-fill {
+    animation: none;
+  }
+  .cs-pipe-step,
+  .cs-dot,
+  .cs-queue li,
+  .cs-page3-shared,
+  .cs-range span {
+    transition: none;
+  }
+}
+@media (max-width: 900px) {
+  .cs-search {
+    max-width: none;
+    margin-left: 0;
+  }
+  .cs-side-wide,
+  .cs-geo-match {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .cs-hops,
+  .cs-hop-step {
+    flex-direction: column;
+  }
+  .cs-hop {
+    width: 100%;
+  }
+  .cs-hop-arrow {
+    position: relative;
+  }
+  /* The code sits beside the arrow, so the arrow stays centered under the box. */
+  .cs-hop-arrow > span {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 10px);
+    transform: translateY(-50%);
+  }
+  /* Rotated, the arrow is 48px tall but its box is still 20px: make room. */
+  .cs-hop-arrow svg {
+    margin: 14px 0;
+    transform: rotate(90deg);
+  }
+  .cs-diff {
+    grid-template-columns: 1fr;
+  }
+  .cs-diff-arrow {
+    transform: rotate(90deg);
+    animation: none;
+  }
+  .cs-brief > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

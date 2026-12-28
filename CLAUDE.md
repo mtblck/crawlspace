@@ -1,7 +1,7 @@
 # crawlspace
 
 The Crawlspace Claude Code plugin (formerly `seo` in mtblck/claude-marketplace): skills in `skills/`, the shared
-checker, checklist, link-preview, Search Console and field Core Web Vitals scripts in `scripts/`, plus the GEO scripts (`ai-visibility.mjs`, `ai-logs.mjs`), the checklist page in `templates/`.
+checker, checklist, link-preview, Search Console and field Core Web Vitals scripts in `scripts/`, plus the GEO scripts (`ai-visibility.mjs`, `ai-logs.mjs`), the checklist page in `templates/`. Its website is in `site/` (`site/README.md`).
 
 ## Commands
 
@@ -23,7 +23,8 @@ checker, checklist, link-preview, Search Console and field Core Web Vitals scrip
   `lib/text.mjs` before it's printed, and errors never quote a file's content.
 - GEO advice carries a grade and a source from `skills/geo/evidence.md`: add the source there before adding the
   advice, and never add a combined GEO score.
+- When a skill's name, checks or limits change, update `site/src/data.js` too.
 - The skills are report-only unless the user asks for fixes.
 - `brand/` is the Crawlspace brand kit, made with mtblck/brand-kit: change `draw.mjs` (and `portfolio/draw.mjs`), run it, then
-  `export.mjs brand.json` from brand-kit's `skills/logo/scripts/`. Never hand-edit `dist/`. The brand is all rights reserved, not MIT.
+  `export.mjs brand.json` from brand-kit's `skills/logo/scripts/`. Never hand-edit `dist/`. Copy a changed icon to `site/public/` and a changed mark to `site/src/`. The brand is all rights reserved, not MIT.
 - Commit as `mtblck <105079242+mtblck@users.noreply.github.com>`.

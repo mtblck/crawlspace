@@ -1,3 +1,5 @@
 node_modules/
 .DS_Store
 *.log
+site/dist/
+site/src/stars.json

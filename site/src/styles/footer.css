@@ -1,0 +1,31 @@
+/* Footer */
+.cs-footer {
+  border-top: 1px solid var(--cs-rule);
+  background: var(--cs-bg);
+}
+.cs-footer-in {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 20px;
+  padding-bottom: 28px;
+  font-family: var(--cs-mono);
+  font-size: 12px;
+  line-height: 2;
+  color: var(--cs-faint);
+}
+.cs-footer-in p {
+  margin: 0;
+}
+
+/* The support button and the menu it opens (the list sits beside the button, so the
+   colors go on the wrapper the two share). */
+.cs .tipjar-menu,
+.cs .bk-tipjar {
+  --tipjar-bg: #13233d;
+  --tipjar-label: #dbe6f5;
+  --tipjar-ring: #5ad1e6;
+  --tipjar-accent: #f2b84b;
+  --tipjar-font: var(--cs-sans);
+}

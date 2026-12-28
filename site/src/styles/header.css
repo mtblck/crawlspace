@@ -1,0 +1,197 @@
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.cs-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--cs-rule);
+  background: rgb(11 20 36 / 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+/* Anchors (#how, #skills…) land below the sticky header, not under it. */
+html:has(.cs) {
+  scroll-padding-top: 88px;
+}
+.cs-header-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.cs-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--cs-ink) !important;
+  text-decoration: none;
+}
+.cs-brand b {
+  font-size: 18px;
+}
+.cs-version {
+  font-family: var(--cs-mono);
+  font-size: 11px;
+  color: var(--cs-faint);
+  border: 1px solid var(--cs-edge);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+/* Links and menu buttons in the header share one look; the active one is underlined. */
+.cs-nav-wide,
+.cs-nav-top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.cs-nav-narrow {
+  display: none;
+}
+.cs-nav-link,
+.cs-menu summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  font: 14px var(--cs-mono);
+  text-decoration: none;
+}
+.cs .cs-nav-link {
+  color: var(--cs-ink);
+}
+.cs .cs-nav-link:hover,
+.cs-menu summary:hover,
+.cs-menu[open] summary {
+  color: var(--cs-cyan);
+}
+.cs-menu-here summary,
+.cs-nav-link[aria-current='page'] {
+  border-bottom-color: var(--cs-cyan);
+}
+
+/* The panel a menu button opens, across the page below the header. */
+.cs-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+.cs-menu summary::-webkit-details-marker {
+  display: none;
+}
+.cs-menu-caret {
+  transition: transform 0.2s ease;
+}
+.cs-menu[open] .cs-menu-caret {
+  transform: rotate(180deg);
+}
+.cs-menu-icon {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 16px;
+  height: 16px;
+}
+.cs-menu-icon span {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+.cs-menu[open] .cs-menu-icon span:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+.cs-menu[open] .cs-menu-icon span:nth-child(2) {
+  opacity: 0;
+}
+.cs-menu[open] .cs-menu-icon span:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+.cs-menu-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  padding: 24px 0 28px;
+  border-bottom: 1px solid var(--cs-rule);
+  background: var(--cs-bg);
+  box-shadow: 0 18px 30px rgb(0 0 0 / 0.35);
+  animation: csIn 0.2s ease both;
+}
+/* The top-level links in the panel wrap on a narrow phone. */
+.cs-menu-panel .cs-nav-top {
+  flex-wrap: wrap;
+  column-gap: 28px;
+  row-gap: 0;
+}
+/* Groups sit side by side, and a third or fourth wraps in beside them. */
+.cs-nav-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 24px 40px;
+}
+.cs-nav-group > p {
+  padding: 0 0 8px 14px;
+}
+.cs-nav-group ul {
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--cs-edge);
+  list-style: none;
+}
+.cs-nav-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: -1px;
+  padding: 10px 14px;
+  border-left: 3px solid transparent;
+  border-radius: 0 8px 8px 0;
+  text-decoration: none;
+}
+.cs .cs-nav-item {
+  color: var(--cs-ink);
+}
+.cs-nav-item span {
+  color: var(--cs-muted);
+  font-size: 14px;
+}
+.cs-nav-item:hover {
+  border-left-color: var(--cs-cyan);
+  background: var(--cs-panel);
+}
+.cs-nav-item[aria-current='page'] {
+  border-left-color: var(--cs-cyan);
+  background: var(--cs-raise);
+}
+
+@media (max-width: 720px) {
+  .cs-nav-wide {
+    display: none;
+  }
+  .cs-nav-narrow {
+    display: block;
+  }
+  .cs-nav-narrow summary {
+    padding: 0 14px;
+    border: 1px solid var(--cs-edge);
+    border-radius: 6px;
+  }
+  .cs-nav-top {
+    margin: 0 0 20px 14px;
+  }
+}
+@media (max-width: 400px) {
+  .cs-version {
+    display: none;
+  }
+}

@@ -1,0 +1,12 @@
+[
+  { "key": "home", "path": "/skills/crawlspace/", "label": "Map" },
+  { "key": "run", "path": "/skills/crawlspace/run/", "label": "How it runs" },
+  { "key": "checks", "path": "/skills/crawlspace/checks/", "label": "Checks", "group": "audit", "blurb": "Every check, with its id and grade." },
+  { "key": "drift", "path": "/skills/crawlspace/drift/", "label": "Drift", "group": "audit", "blurb": "What got worse since the last run." },
+  { "key": "migrations", "path": "/skills/crawlspace/migrations/", "label": "Migrations", "group": "audit", "blurb": "Old URLs, checked one redirect at a time." },
+  { "key": "search-console", "path": "/skills/crawlspace/search-console/", "label": "Search Console", "group": "found", "blurb": "What Google’s own data says to fix first." },
+  { "key": "links", "path": "/skills/crawlspace/links/", "label": "Links", "group": "found", "blurb": "Which internal links to add, and where." },
+  { "key": "content", "path": "/skills/crawlspace/content/", "label": "Content", "group": "found", "blurb": "Pages to write, update or cut." },
+  { "key": "geo", "path": "/skills/crawlspace/geo/", "label": "AI answers (GEO)", "group": "found", "blurb": "Whether AI answers cite you." },
+  { "key": "start", "path": "/skills/crawlspace/start/", "label": "Get started" }
+]

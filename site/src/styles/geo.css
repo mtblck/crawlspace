@@ -1,0 +1,56 @@
+/* GEO */
+.cs-geo-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 20px;
+  align-items: start;
+}
+.cs-ask {
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 1px solid var(--cs-rule);
+  border-left: 3px solid var(--cs-edge);
+  border-radius: 10px;
+  background: var(--cs-panel);
+  color: var(--cs-ink);
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+}
+.cs-ask:hover {
+  border-color: var(--cs-cyan);
+}
+.cs-ask[aria-pressed='true'] {
+  border-color: var(--cs-cyan);
+  background: var(--cs-raise);
+}
+.cs-verdict {
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: var(--cs-mono);
+  font-size: 13px;
+}
+.cs-quote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--cs-edge);
+  font-size: 18px;
+  line-height: 1.45;
+}
+.cs-range {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--cs-raise);
+}
+.cs-range span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+  transition:
+    left 0.3s ease,
+    width 0.3s ease;
+}

@@ -249,5 +249,5 @@ What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE) © Matt Black. The Crawlspace name and logos, and everything in [`brand/`](brand/), are not covered by the MIT licence; see
+[MIT](LICENSE) © Matt Black. The Crawlspace name and logos, everything in [`brand/`](brand/) and the copies of the mark in `site/`, are not covered by the MIT licence; see
 [`brand/LICENSE`](brand/LICENSE) and [`brand/TRADEMARKS.md`](brand/TRADEMARKS.md).
